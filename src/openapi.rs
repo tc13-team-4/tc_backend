@@ -65,6 +65,28 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     }
                 }
             },
+            "/users/{id}": {
+                "delete": {
+                    "operationId": "deleteUser",
+                    "summary": "Delete a user",
+                    "description": "Authenticated users may delete their own account; HR Directors may delete any account.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "responses": {
+                        "204": {"description": "User deleted"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Insufficient permission"},
+                        "404": {"description": "User not found"},
+                        "409": {"description": "User has related records and cannot be deleted"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
             "/manager-requests": {
                 "post": {
                     "operationId": "createManagerRequest",
