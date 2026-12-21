@@ -7,7 +7,8 @@ use crate::openapi::serve_openapi;
 use crate::middleware; 
 use crate::middleware::auth::authenticate; 
 use crate::state::AppState;
-    
+use crate::modules::auth::router::auth_router; 
+
 pub fn  protected_routes(state : AppState )-> Router<AppState>{
     Router::new()
     .route("/auth", get(health))
@@ -18,6 +19,7 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
 }
 pub fn  public_routes(state : AppState )-> Router<AppState>{
     Router::new()
+    .merge(auth_router())
     .route("/openapi.json", get(serve_openapi))
     .route("/health", get(health))
     .nest_service("/", ServeDir::new("static"))
