@@ -1,15 +1,24 @@
 use axum::serve;
+use dotenvy::dotenv;
 use std::net::SocketAddr;
 use tc_project::app::{app };
 use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() {
-    let listener = TcpListener::bind("0.0.0.0:3100")
-        .await
-        .expect("failed to bind to port 3100");
+    dotenv().ok();
 
-    let addr = listener.local_addr().unwrap();
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3100);
+
+    let addr: SocketAddr = ([0, 0, 0, 0], port).into();
+
+    let listener = TcpListener::bind(addr)
+        .await
+        .expect("failed to bind");
+
     println!("listening on {}", addr);
 
     serve(listener, app())
