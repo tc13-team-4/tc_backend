@@ -21,7 +21,7 @@ async fn main() {
     let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
 
-    serve(listener, app())
+    serve(listener, app(state))
         .await
         .expect("server error");
 }
