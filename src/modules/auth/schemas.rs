@@ -15,6 +15,7 @@ pub struct RegisterRequest {
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
+    pub role: AccountRole,
 }
 
 #[derive(Debug, Serialize)]

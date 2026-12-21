@@ -75,6 +75,12 @@ pub async fn login(
         return Err(AppError::Unauthorized("invalid email or password".into()));
     }
 
+    if account.role != payload.role {
+        return Err(AppError::Unauthorized(
+            "account role does not match requested role".into(),
+        ));
+    }
+
     let access_token = create_access_token(account.id, account.role, &state.jwt_secret)?;
 
     Ok(Json(LoginResponse {

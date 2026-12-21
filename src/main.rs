@@ -12,6 +12,11 @@ async fn main() {
         .await
         .expect("failed to create db pool");
 
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("failed to run database migrations");
+
     let jwt_secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
     let state = AppState::new(pool, jwt_secret);
 

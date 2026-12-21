@@ -156,10 +156,11 @@ pub async fn serve_openapi() -> impl IntoResponse {
                 },
                 "LoginRequest": {
                     "type": "object",
-                    "required": ["email", "password"],
+                    "required": ["email", "password", "role"],
                     "properties": {
                         "email": {"type": "string", "format": "email"},
-                        "password": {"type": "string"}
+                        "password": {"type": "string"},
+                        "role": {"$ref": "#/components/schemas/AccountRole"}
                     }
                 },
                 "RegisterResponse": {

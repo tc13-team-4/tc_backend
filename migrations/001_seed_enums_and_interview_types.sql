@@ -1,5 +1,4 @@
--- Seed: PostgreSQL enum types
--- Run after creating tables that reference these types.
+-- Create PostgreSQL enum types before tables that reference them.
 
 CREATE TYPE account_role AS ENUM (
   'hiring_manager', 'hr_director', 'internal_recruiter',
@@ -41,7 +40,12 @@ CREATE TYPE candidate_app_status AS ENUM (
   'hired', 'rejected'
 );
 
--- Seed: initial interview types
+CREATE TABLE IF NOT EXISTS interview_types (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL UNIQUE,
+  description TEXT NOT NULL
+);
+
 INSERT INTO interview_types (id, name, description) VALUES
   (gen_random_uuid(), 'technical', 'Technical skills assessment interview'),
   (gen_random_uuid(), 'behavioral', 'Behavioral and situational interview'),
