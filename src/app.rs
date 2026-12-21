@@ -8,6 +8,8 @@ use crate::middleware;
 use crate::middleware::auth::authenticate; 
 use crate::state::AppState;
 use crate::modules::auth::router::auth_router; 
+use crate::modules::users::router::users_router;
+// i should remmember to change router to their appropriate visibility this is for testing 
 
 pub fn  protected_routes(state : AppState )-> Router<AppState>{
     Router::new()
@@ -20,13 +22,15 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
 pub fn  public_routes(state : AppState )-> Router<AppState>{
     Router::new()
     .merge(auth_router())
+    .merge(users_router())
     .route("/openapi.json", get(serve_openapi))
     .route("/health", get(health))
     .nest_service("/", ServeDir::new("static"))
 
 }
 pub fn  app(state : AppState )-> Router{
-    Router::new().merge(public_routes(state.clone()))
+    Router::new()
+    .merge(public_routes(state.clone()))
     .merge(protected_routes(state.clone()))
     .with_state(state)
 }

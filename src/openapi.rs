@@ -32,6 +32,38 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     }
                 }
             },
+            "/users": {
+                "get": {
+                    "operationId": "listUsers",
+                    "summary": "List users",
+                    "description": "Returns all users.",
+                    "responses": {
+                        "200": {
+                            "description": "Users retrieved",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {
+                                            "$ref": "#/components/schemas/UserResponse"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "500": {
+                            "description": "Internal server error",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/ErrorResponse"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "/register": {
                 "post": {
                     "operationId": "register",
@@ -182,6 +214,18 @@ pub async fn serve_openapi() -> impl IntoResponse {
                         "name": {"type": "string"},
                         "role": {"$ref": "#/components/schemas/AccountRole"},
                         "access_token": {"type": "string"}
+                    }
+                },
+                "UserResponse": {
+                    "type": "object",
+                    "required": ["id", "name", "email", "role", "created_at", "updated_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "name": {"type": "string"},
+                        "email": {"type": "string", "format": "email"},
+                        "role": {"$ref": "#/components/schemas/AccountRole"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"}
                     }
                 },
                 "ErrorResponse": {
