@@ -4,7 +4,7 @@ use axum::response::Response;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
-use crate::models::accounts::Account;
+use crate::models::accounts::{Account, AccountRole};
 use crate::modules::auth::jwt::Claims;
 use crate::state::AppState;
 
@@ -37,4 +37,14 @@ pub async fn authorize(
 
     request.extensions_mut().insert(account);
     Ok(next.run(request).await)
+}
+
+pub fn ensure_role(account: &Account, allowed: &[AccountRole]) -> Result<(), AppError> {
+    if allowed.contains(&account.role) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden(
+            "you do not have permission to perform this action".into(),
+        ))
+    }
 }

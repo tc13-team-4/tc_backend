@@ -157,9 +157,172 @@
           }
         }
       }
+    },
+    "/applications/{application_id}/finalist-marks": {
+      "get": {
+        "operationId": "listFinalistMarks",
+        "summary": "List finalist criterion marks for an application",
+        "description": "Returns submitted marks and the caller's own private drafts. Missing marks and other reviewers' private drafts report `pending`.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {"description": "Finalist marks retrieved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApplicationFinalistMarksResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Application not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
+    },
+    "/applications/{application_id}/finalist-marks/{criterion}/draft": {
+      "put": {
+        "operationId": "saveFinalistMarkDraft",
+        "summary": "Save a private draft mark for a finalist and criterion",
+        "description": "Only hiring_manager (owner) and hr_director can save drafts. Drafts are visible only to their author.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "criterion", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SaveDraftRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Draft saved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalistCriterionMark"}}}},
+          "400": {"description": "Validation error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Application not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "409": {"description": "Already submitted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
+    },
+    "/applications/{application_id}/finalist-marks/{criterion}/submit": {
+      "post": {
+        "operationId": "submitFinalistMark",
+        "summary": "Submit a finalist criterion mark",
+        "description": "Requires a whole-number percentage (0-100, where 0 is valid) and a non-blank note. Records an immutable revision and audit entry without modifying assessor scores.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "criterion", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SubmitMarkRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Mark submitted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalistCriterionMark"}}}},
+          "400": {"description": "Validation error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Application not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "409": {"description": "Evidence revision conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
+    },
+    "/applications/{application_id}/finalist-marks/{criterion}/revisions": {
+      "get": {
+        "operationId": "listFinalistMarkRevisions",
+        "summary": "List attributed revision history for a finalist criterion",
+        "description": "Returns attributed revisions for submitted marks plus the caller's own draft revisions.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "criterion", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Revisions retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/FinalistCriterionMarkRevision"}
+                }
+              }
+            }
+          },
+          "400": {"description": "Validation error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Application not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
+    },
+    "/finalist-marks/{mark_id}/draft": {
+      "put": {
+        "operationId": "updateFinalistMarkDraftById",
+        "summary": "Update your own draft mark by ID",
+        "description": "Rejects cross-reviewer edits with 403 Forbidden.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "mark_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SaveDraftRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Draft updated", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalistCriterionMark"}}}},
+          "400": {"description": "Validation error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Cross-reviewer edit or role denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Mark not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "409": {"description": "Already submitted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
+    },
+    "/finalist-marks/{mark_id}/submit": {
+      "post": {
+        "operationId": "submitFinalistMarkById",
+        "summary": "Submit or revise your own mark by ID",
+        "description": "Rejects cross-reviewer edits with 403 Forbidden.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "mark_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SubmitMarkRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Mark submitted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalistCriterionMark"}}}},
+          "400": {"description": "Validation error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "401": {"description": "Unauthorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "403": {"description": "Cross-reviewer edit or role denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "404": {"description": "Mark not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
+          "409": {"description": "Evidence revision conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        }
+      }
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
       "AccountRole": {
         "type": "string",
@@ -222,6 +385,81 @@
           "role": {"$ref": "#/components/schemas/AccountRole"},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "SaveDraftRequest": {
+        "type": "object",
+        "properties": {
+          "percentage": {"type": "integer", "minimum": 0, "maximum": 100, "nullable": true},
+          "note": {"type": "string", "nullable": true}
+        }
+      },
+      "SubmitMarkRequest": {
+        "type": "object",
+        "required": ["percentage", "note"],
+        "properties": {
+          "percentage": {"type": "integer", "minimum": 0, "maximum": 100},
+          "note": {"type": "string"},
+          "expected_evidence_revision": {"type": "integer", "minimum": 1, "nullable": true}
+        }
+      },
+      "CriterionMarkStatus": {
+        "type": "string",
+        "enum": ["draft", "submitted"]
+      },
+      "ReviewerMarkState": {
+        "type": "string",
+        "enum": ["pending", "draft", "submitted"]
+      },
+      "FinalistCriterionMark": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "criterion": {"type": "string"},
+          "author_id": {"type": "string", "format": "uuid"},
+          "author_role": {"$ref": "#/components/schemas/AccountRole"},
+          "status": {"$ref": "#/components/schemas/CriterionMarkStatus"},
+          "percentage": {"type": "integer", "minimum": 0, "maximum": 100, "nullable": true},
+          "note": {"type": "string", "nullable": true},
+          "evidence_revision": {"type": "integer"},
+          "current_revision": {"type": "integer"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "FinalistCriterionMarkRevision": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "mark_id": {"type": "string", "format": "uuid"},
+          "revision_number": {"type": "integer"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "criterion": {"type": "string"},
+          "author_id": {"type": "string", "format": "uuid"},
+          "author_role": {"$ref": "#/components/schemas/AccountRole"},
+          "status": {"$ref": "#/components/schemas/CriterionMarkStatus"},
+          "percentage": {"type": "integer", "minimum": 0, "maximum": 100, "nullable": true},
+          "note": {"type": "string", "nullable": true},
+          "evidence_revision": {"type": "integer"},
+          "created_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CriterionStatusSummary": {
+        "type": "object",
+        "properties": {
+          "criterion": {"type": "string"},
+          "hiring_manager": {"$ref": "#/components/schemas/ReviewerMarkState"},
+          "hr_director": {"$ref": "#/components/schemas/ReviewerMarkState"}
+        }
+      },
+      "ApplicationFinalistMarksResponse": {
+        "type": "object",
+        "properties": {
+          "application_id": {"type": "string", "format": "uuid"},
+          "evidence_revision": {"type": "integer"},
+          "marks": {"type": "array", "items": {"$ref": "#/components/schemas/FinalistCriterionMark"}},
+          "criteria": {"type": "array", "items": {"$ref": "#/components/schemas/CriterionStatusSummary"}}
         }
       },
       "ErrorResponse": {
