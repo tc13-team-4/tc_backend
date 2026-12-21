@@ -4,15 +4,31 @@ use axum::{
 };
 use tower_http::services::ServeDir;
 use crate::openapi::serve_openapi;
+use crate::middleware; 
+use crate::middleware::auth::authenticate; 
 use crate::state::AppState;
-// app.rs
-pub fn app(state: AppState) -> Router {
+    
+pub fn  protected_routes(state : AppState )-> Router<AppState>{
     Router::new()
-        .route("/openapi.json", get(serve_openapi))
-        .route("/health", get(health))
-        .nest_service("/", ServeDir::new("static"))
-        .with_state(state)
+    .route("/auth", get(health))
+    .route_layer(axum::middleware::from_fn_with_state(
+        state.clone(),
+        authenticate,
+    ))
 }
+pub fn  public_routes(state : AppState )-> Router<AppState>{
+    Router::new()
+    .route("/openapi.json", get(serve_openapi))
+    .route("/health", get(health))
+    .nest_service("/", ServeDir::new("static"))
+
+}
+pub fn  app(state : AppState )-> Router{
+    Router::new().merge(public_routes(state.clone()))
+    .merge(protected_routes(state.clone()))
+    .with_state(state)
+}
+    
 
 
 async fn health() -> &'static str {

@@ -12,7 +12,8 @@ async fn main() {
         .await
         .expect("failed to create db pool");
 
-    let state = AppState::new(pool);
+    let jwt_secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
+    let state = AppState::new(pool, jwt_secret);
 
     let listener = TcpListener::bind("0.0.0.0:3100")
         .await
@@ -21,7 +22,5 @@ async fn main() {
     let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
 
-    serve(listener, app(state))
-        .await
-        .expect("server error");
+    serve(listener, app(state)).await.expect("server error");
 }
