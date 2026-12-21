@@ -33,12 +33,12 @@ pub async fn delete_user(
 ) -> Result<StatusCode, AppError> {
     let requester_id = Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
-//authorization
-    if claims.role != AccountRole::HrDirector && requester_id != user_id {
-        return Err(AppError::Forbidden(
-            "you can only delete your own account".into(),
-        ));
-    }
+        //authorization
+        if claims.role != AccountRole::HrDirector && requester_id != user_id {
+            return Err(AppError::Forbidden(
+                "you can only delete your own account".into(),
+            ));
+        }
 
     let result = sqlx::query("DELETE FROM accounts WHERE id = $1")
         .bind(user_id)

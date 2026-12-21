@@ -10,17 +10,34 @@ pub async fn require_hiring_manager(
     request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
+    require_role(&request, AccountRole::HiringManager, "hiring managers")?;
+    Ok(next.run(request).await)
+}
+
+pub async fn require_hr_director(
+    request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    require_role(&request, AccountRole::HrDirector, "HR Directors")?;
+    Ok(next.run(request).await)
+}
+
+fn require_role(
+    request: &Request,
+    required_role: AccountRole,
+    role_name: &str,
+) -> Result<(), AppError> {
     let role = request
         .extensions()
         .get::<Claims>()
         .map(|claims| claims.role)
         .ok_or_else(|| AppError::Unauthorized("authentication required".into()))?;
 
-    if role != AccountRole::HiringManager {
+    if role != required_role {
         return Err(AppError::Forbidden(
-            "only hiring managers can manage their requests".into(),
+            format!("only {role_name} can perform this action"),
         ));
     }
 
-    Ok(next.run(request).await)
+    Ok(())
 }

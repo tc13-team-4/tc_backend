@@ -84,6 +84,37 @@
       }
     },
     "/manager-requests": {
+      "get": {
+        "operationId": "listManagerRequests",
+        "summary": "List manager requests",
+        "description": "Hiring managers see their own requests; HR Directors see all requests.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "status",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "returned_for_clarification"]
+          }
+        }],
+        "responses": {
+          "200": {
+            "description": "Manager requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/ManagerRequest"}
+                }
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Hiring manager or HR Director role required"},
+          "500": {"description": "Internal server error"}
+        }
+      },
       "post": {
         "operationId": "createManagerRequest",
         "summary": "Create a manager request",
@@ -118,6 +149,32 @@
       }
     },
     "/manager-requests/{id}": {
+      "get": {
+        "operationId": "getManagerRequest",
+        "summary": "Get a manager request",
+        "description": "Hiring managers can view their own requests; HR Directors can view all requests.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "responses": {
+          "200": {
+            "description": "Manager request",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ManagerRequest"}
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "The requester cannot view this manager request"},
+          "404": {"description": "Manager request not found"},
+          "500": {"description": "Internal server error"}
+        }
+      },
       "put": {
         "operationId": "updateManagerRequest",
         "summary": "Update a manager request",
@@ -175,6 +232,118 @@
           "403": {"description": "Hiring manager role required"},
           "404": {"description": "Manager request not found"},
           "409": {"description": "Manager request cannot be deleted in its current state"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/manager-requests/{id}/approve": {
+      "post": {
+        "operationId": "approveManagerRequest",
+        "summary": "Approve a manager request",
+        "description": "Approves a pending request. HR Director only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/DecisionNote"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request approved",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ManagerRequest"}
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Manager request not found"},
+          "409": {"description": "Request is not pending"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/manager-requests/{id}/reject": {
+      "post": {
+        "operationId": "rejectManagerRequest",
+        "summary": "Reject a manager request",
+        "description": "Rejects a pending request. HR Director only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/DecisionNote"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ManagerRequest"}
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Manager request not found"},
+          "409": {"description": "Request is not pending"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/manager-requests/{id}/return": {
+      "post": {
+        "operationId": "returnManagerRequest",
+        "summary": "Return a manager request",
+        "description": "Returns a pending request for clarification. HR Director only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ReturnRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request returned for clarification",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ManagerRequest"}
+              }
+            }
+          },
+          "400": {"description": "A reason is required"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Manager request not found"},
+          "409": {"description": "Request is not pending"},
           "500": {"description": "Internal server error"}
         }
       }
@@ -359,6 +528,19 @@
           "required_skills": {"type": "array", "items": {"type": "string"}},
           "number_of_positions": {"type": "integer", "minimum": 1},
           "additional_info": {"type": "string", "nullable": true}
+        }
+      },
+      "DecisionNote": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "nullable": true}
+        }
+      },
+      "ReturnRequest": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {
+          "reason": {"type": "string"}
         }
       },
       "ManagerRequest": {
