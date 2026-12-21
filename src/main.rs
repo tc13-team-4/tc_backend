@@ -1,6 +1,6 @@
 use axum::serve;
 use std::net::SocketAddr;
-use tc_project::app;
+use tc_project::app::{app };
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -12,7 +12,7 @@ async fn main() {
     let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
 
-    serve(listener, app().into_make_service())
+    serve(listener, app())
         .await
         .expect("server error");
 }
