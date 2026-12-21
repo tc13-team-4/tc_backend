@@ -1,24 +1,24 @@
 use axum::serve;
 use dotenvy::dotenv;
-use std::net::SocketAddr;
-use tc_project::app::{app };
+use tc_project::{app::app, db::pool::create_pool, state::AppState};
 use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() {
     dotenv().ok();
 
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(3100);
-
-    let addr: SocketAddr = ([0, 0, 0, 0], port).into();
-
-    let listener = TcpListener::bind(addr)
+    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+    let pool = create_pool(&database_url)
         .await
-        .expect("failed to bind");
+        .expect("failed to create db pool");
 
+    let state = AppState::new(pool);
+
+    let listener = TcpListener::bind("0.0.0.0:3100")
+        .await
+        .expect("failed to bind to port 3100");
+
+    let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
 
     serve(listener, app())
