@@ -37,6 +37,7 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     "operationId": "listUsers",
                     "summary": "List users",
                     "description": "Returns all users.",
+                    "security": [{"bearerAuth": []}],
                     "responses": {
                         "200": {
                             "description": "Users retrieved",
@@ -61,6 +62,102 @@ pub async fn serve_openapi() -> impl IntoResponse {
                                 }
                             }
                         }
+                    }
+                }
+            },
+            "/manager-requests": {
+                "post": {
+                    "operationId": "createManagerRequest",
+                    "summary": "Create a manager request",
+                    "description": "Creates a pending request for the authenticated hiring manager.",
+                    "security": [{"bearerAuth": []}],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ManagerRequestInput"
+                                }
+                            }
+                        }
+                    },
+                    "responses": {
+                        "201": {
+                            "description": "Manager request created",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/ManagerRequest"
+                                    }
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid request data"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Hiring manager role required"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/manager-requests/{id}": {
+                "put": {
+                    "operationId": "updateManagerRequest",
+                    "summary": "Update a manager request",
+                    "description": "Updates an owned pending or returned request. Returned requests are resubmitted as pending.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ManagerRequestInput"
+                                }
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Manager request updated",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/ManagerRequest"
+                                    }
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid request data"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Hiring manager role required"},
+                        "404": {"description": "Manager request not found"},
+                        "409": {"description": "Manager request cannot be changed in its current state"},
+                        "500": {"description": "Internal server error"}
+                    }
+                },
+                "delete": {
+                    "operationId": "deleteManagerRequest",
+                    "summary": "Delete a manager request",
+                    "description": "Deletes an owned pending or returned request.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "responses": {
+                        "204": {"description": "Manager request deleted"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Hiring manager role required"},
+                        "404": {"description": "Manager request not found"},
+                        "409": {"description": "Manager request cannot be deleted in its current state"},
+                        "500": {"description": "Internal server error"}
                     }
                 }
             },
@@ -164,6 +261,13 @@ pub async fn serve_openapi() -> impl IntoResponse {
             }
         },
         "components": {
+            "securitySchemes": {
+                "bearerAuth": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "bearerFormat": "JWT"
+                }
+            },
             "schemas": {
                 "AccountRole": {
                     "type": "string",
@@ -224,6 +328,34 @@ pub async fn serve_openapi() -> impl IntoResponse {
                         "name": {"type": "string"},
                         "email": {"type": "string", "format": "email"},
                         "role": {"$ref": "#/components/schemas/AccountRole"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"}
+                    }
+                },
+                "ManagerRequestInput": {
+                    "type": "object",
+                    "required": ["job_title", "job_responsibility", "required_skills", "number_of_positions"],
+                    "properties": {
+                        "job_title": {"type": "string"},
+                        "job_responsibility": {"type": "string"},
+                        "required_skills": {"type": "array", "items": {"type": "string"}},
+                        "number_of_positions": {"type": "integer", "minimum": 1},
+                        "additional_info": {"type": "string", "nullable": true}
+                    }
+                },
+                "ManagerRequest": {
+                    "type": "object",
+                    "required": ["id", "manager_id", "job_title", "job_responsibility", "required_skills", "number_of_positions", "status", "created_at", "updated_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "manager_id": {"type": "string", "format": "uuid"},
+                        "job_title": {"type": "string"},
+                        "job_responsibility": {"type": "string"},
+                        "required_skills": {"type": "array", "items": {"type": "string"}},
+                        "number_of_positions": {"type": "integer"},
+                        "additional_info": {"type": "string", "nullable": true},
+                        "status": {"type": "string", "enum": ["pending", "approved", "rejected", "returned_for_clarification"]},
+                        "returned_reason": {"type": "string", "nullable": true},
                         "created_at": {"type": "string", "format": "date-time"},
                         "updated_at": {"type": "string", "format": "date-time"}
                     }

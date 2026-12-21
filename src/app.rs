@@ -8,12 +8,15 @@ use crate::middleware;
 use crate::middleware::auth::authenticate; 
 use crate::state::AppState;
 use crate::modules::auth::router::auth_router; 
+use crate::modules::manager_requests::router::manager_requests_router;
 use crate::modules::users::router::users_router;
 // i should remmember to change router to their appropriate visibility this is for testing 
 
 pub fn  protected_routes(state : AppState )-> Router<AppState>{
     Router::new()
     .route("/auth", get(health))
+    .merge(manager_requests_router())
+    .merge(users_router())
     .route_layer(axum::middleware::from_fn_with_state(
         state.clone(),
         authenticate,
@@ -22,7 +25,6 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
 pub fn  public_routes(state : AppState )-> Router<AppState>{
     Router::new()
     .merge(auth_router())
-    .merge(users_router())
     .route("/openapi.json", get(serve_openapi))
     .route("/health", get(health))
     .nest_service("/", ServeDir::new("static"))
