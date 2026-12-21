@@ -85,41 +85,28 @@ Doxa identified challenges in their recruitment process: information is scattere
 | location              | VARCHAR(255)   | NOT NULL                             |
 | qualifications        | TEXT           | NOT NULL — must-have requirements    |
 | terms_of_employment   | TEXT           | NULL — salary, type, schedule        |
+| search_methods        | JSONB          | NOT NULL — array of {type, provider, url, description} |
+| search_methods_status | strategy_status | NOT NULL, default `draft`            |
+| search_methods_approved_by | UUID      | FK → accounts.id (hr_director), NULL |
+| search_methods_approved_at | TIMESTAMPTZ | NULL                               |
 | version               | INT            | NOT NULL, Default 1                  |
 | is_active             | BOOLEAN        | Default TRUE                         |
 | created_at            | TIMESTAMPTZ    | default now()                        |
 | updated_at            | TIMESTAMPTZ    | default now()                        |
 
-**Process rule:** Only created from an `approved` manager_request. Every time the recruiter updates a job post (title, description, qualifications, etc.), `version` is incremented by 1. This tracks which version of the posting each applicant applied to.
+**Process rule:** 
+Every time the recruiter updates a job post (title, description, qualifications, etc.), `version` is incremented by 1. This tracks which version of the posting each applicant applied to.
+Only created from an `approved` manager_request. Recruiter edits increment `version`. Search-method edits reset `search_methods_status` to `pending_approval` and clear the previous HR approval; HR approval records the director and timestamp. Only approved search methods are implemented.
+
+**Identity and version rule:** A job post and its version are the context for the whole application process. Candidate identity is represented by `candidate_id`; an application, represented by `applications.id`, is the unique submission of that candidate to one specific job-post version. The application and every downstream record must remain tied to the same `job_post_id` and `job_post_version`. This prevents two applications by the same candidate on different versions of the post from being merged or assigned to the wrong interview.
 
 ---
 
-### 3.4 `search_strategies` — Step 4: Recruiter proposes search methods, HR Director approves
+### 3.4 Search methods — Step 4: Recruiter proposes methods on the job post
 
-| Column                | Type           | Constraints                          |
-|-----------------------|----------------|--------------------------------------|
-| id                    | UUID           | PK                                   |
-| job_post_id           | UUID           | FK → job_posts.id, NOT NULL          |
-| recruiter_id          | UUID           | FK → accounts.id, NOT NULL           |
-| approved_by           | UUID           | FK → accounts.id (hr_director), NULL |
-| approved_at           | TIMESTAMPTZ    | NULL                                 |
-| status                | strategy_status | NOT NULL                            |
-| methods               | JSONB          | NOT NULL — array of {type, provider, url, description} |
-| created_at            | TIMESTAMPTZ    | default now()                        |
-| updated_at            | TIMESTAMPTZ    | default now()                        |
+Search methods are stored in the `job_posts.search_methods` JSONB field as an array of `{type, provider, url, description}` objects. Their approval lifecycle is tracked by `job_posts.search_methods_status` (`draft`, `pending_approval`, `approved`, or `rejected`), with the approving HR Director and timestamp recorded on the job post.
 
-**`methods` JSONB example:**
-```json
-[
-  { "type": "internal", "description": "Internal company board" },
-  { "type": "job_board", "provider": "LinkedIn", "url": "..." },
-  { "type": "specialized_firm", "provider": "TopRecruit Agency" }
-]
-```
-
-**`strategy_status` enum:** `draft`, `pending_approval`, `approved`, `rejected`
-
-**Process rule:** Recruiter proposes → HR Director approves/rejects. Only approved strategies are implemented.
+**Process rule:** Recruiter submits methods → status becomes `pending_approval` → HR Director approves or rejects. Editing methods clears prior approval and returns them to `pending_approval`. Only approved methods are implemented.
 
 ---
 
@@ -140,6 +127,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 **Process note:** Applications come from external sources already in the system. The recruiter receives and files them. The `job_post_version` column snapshots the `job_posts.version` at application time so we always know which version of the posting each candidate applied to.
 
 **Versioning example:** A candidate applies to version 1 of a job post. The recruiter later updates the qualifications and bumps the version to 2. New applicants apply against version 2. The original candidate's application still references version 1.
+
+**Uniqueness and reuse rule:** The application key is `(candidate_id, job_post_id, job_post_version)`. A candidate may have multiple applications for the same job post only when they are for different versions; records for different versions must never be combined. The system must not create a second application for the same candidate, job-post, and version unless an explicit reapplication process is added. In that case, reapplication must create a new application with a distinct `applications.id` and retain a reference to the prior application.
 
 ---
 
@@ -171,6 +160,7 @@ Doxa identified challenges in their recruitment process: information is scattere
 | id                  | UUID           | PK                                   |
 | application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
+| job_post_version    | INT            | NOT NULL — snapshot from the application |
 | coordinator_id      | UUID           | FK → accounts.id (internal_evaluator), NOT NULL |
 | interview_type_id   | UUID           | FK → interview_types.id, NOT NULL    |
 | status              | round_status   | NOT NULL                             |
@@ -178,6 +168,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 | updated_at          | TIMESTAMPTZ    | default now()                        |
 
 **`round_status` enum:** `planning`, `scheduled`, `in_progress`, `completed`
+
+**Process rule:** An evaluation round is tied to an advanced application through `application_review_id`. It must inherit and retain the application review's `job_post_id` and `job_post_version`. The round must not be reused across applications, and especially not across two versions of the same job post.
 
 ---
 
@@ -187,8 +179,10 @@ Doxa identified challenges in their recruitment process: information is scattere
 |---------------------|----------------|--------------------------------------|
 | id                  | UUID           | PK                                   |
 | round_id            | UUID           | FK → evaluation_rounds.id, NOT NULL  |
+| application_id      | UUID           | FK → applications.id, NOT NULL       |
 | candidate_id        | UUID           | FK → accounts.id, NOT NULL           |
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
+| job_post_version    | INT            | NOT NULL — snapshot from the application |
 | interview_type_id   | UUID           | FK → interview_types.id, NOT NULL    |
 | scheduled_at        | TIMESTAMPTZ    | NOT NULL                             |
 | status              | interview_status | NOT NULL                            |
@@ -200,6 +194,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 **`interview_status` enum:** `scheduled`, `not_scheduled`
 
 **Process rule:** When an interview is scheduled, status = `scheduled`. The internal evaluator / recruiter is responsible for rescheduling if needed — no separate tracking table.
+
+**Interview identity rule:** `application_id` is the required workflow identity for an interview. `candidate_id` is derived from the referenced application and must match it. The interview must also match the referenced application's `job_post_id` and `job_post_version`; API and database operations must reject mismatches. The same candidate may appear in separate interviews for separate applications, but each interview belongs to exactly one application and one posting version.
 
 ---
 
@@ -221,6 +217,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 
 **Process rule:** Each operational_assessor evaluates specific skills. They fill out a rubric with scores, observations, and reasoning. The reasoning field is mandatory — the assessor must explain the rationale behind their score.
 
+**Identity rule:** An evaluation is reached through `interview_id`; it therefore belongs to exactly one application and posting version. Evaluation results must not be merged between separate applications even when both applications share the same `candidate_id`.
+
 ---
 
 ### 3.10 `evaluation_summaries` — Step 8: Recruiter compiles evaluations
@@ -230,6 +228,7 @@ Doxa identified challenges in their recruitment process: information is scattere
 | id                  | UUID           | PK                                   |
 | application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
+| job_post_version    | INT            | NOT NULL — snapshot from the application |
 | compiled_by         | UUID           | FK → accounts.id (internal_recruiter), NOT NULL |
 | summary             | TEXT           | NOT NULL — recruiter's comparison notes |
 | ranking             | INT            | NULL — candidate's rank (1 = best)   |
@@ -242,6 +241,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 
 **Process rule:** Recruiter compiles all assessments, compares candidates against job criteria, forwards to HR Director.
 
+**Identity rule:** The summary must belong to one application and retain that application's `job_post_id` and `job_post_version`. Evaluations from different applications or versions must not be merged into one summary.
+
 ---
 
 ### 3.11 `final_decisions` — Step 9: HR Director AND Manager must approve
@@ -251,6 +252,7 @@ Doxa identified challenges in their recruitment process: information is scattere
 | id                  | UUID           | PK                                   |
 | evaluation_summary_id| UUID         | FK → evaluation_summaries.id, NOT NULL |
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
+| job_post_version    | INT            | NOT NULL — snapshot from the application |
 | candidate_id        | UUID           | FK → accounts.id, NOT NULL           |
 | application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
 | manager_approved    | BOOLEAN        | Default FALSE                        |
@@ -266,6 +268,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 **`final_status` enum:** `pending`, `hired`, `rejected`, `additional_eval_required`
 
 **Process rule:** BOTH HR Director AND Manager must approve. If either rejects → candidate rejected. If both approve → hired. If disagreement → HR Director may request additional interview or decide not to hire anyone.
+
+**Identity rule:** Final decisions must match the application and posting version of their evaluation summary and application review. The same candidate can receive separate decisions for separate applications and versions; `candidate_id` alone must never identify or update a final decision.
 
 ---
 
@@ -316,10 +320,13 @@ Doxa identified challenges in their recruitment process: information is scattere
 | candidate_id        | UUID           | FK → accounts.id, NOT NULL           |
 | application_id      | UUID           | FK → applications.id, NOT NULL       |
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
+| job_post_version    | INT            | NOT NULL — snapshot from the application |
 | status              | candidate_app_status | NOT NULL                       |
 | last_updated        | TIMESTAMPTZ    | default now()                        |
 
 **`candidate_app_status` enum:** `submitted`, `under_review`, `shortlisted`, `interview_scheduled`, `interview_in_progress`, `evaluations_complete`, `final_decision_pending`, `hired`, `rejected`
+
+**Uniqueness rule:** `candidate_applications` is one candidate-facing view record per `application_id`; it must not be keyed or grouped only by `(candidate_id, job_post_id)`. Candidate and recruiter APIs must return `application_id` and `job_post_version` so a candidate's submissions to different versions remain distinguishable.
 
 ---
 
@@ -373,8 +380,7 @@ CREATE TYPE candidate_app_status AS ENUM (
 
 ```
 accounts ─┬── (N) manager_requests (manager_id)
-          ├── (N) job_posts (recruiter_id, approved_by_hr)
-          ├── (N) search_strategies (recruiter_id, approved_by)
+          ├── (N) job_posts (recruiter_id, search_methods_approved_by)
           ├── (N) applications (candidate_id)
           ├── (N) application_reviews (reviewer_id)
           ├── (N) evaluation_rounds (coordinator_id)
@@ -386,7 +392,6 @@ accounts ─┬── (N) manager_requests (manager_id)
 
 manager_requests (1) ─── (0..1) job_posts
 
-job_posts (1) ─── (N) search_strategies
 job_posts (1) ─── (N) applications (via job_post_id + version snapshot)
 job_posts (1) ─── (N) application_reviews
 job_posts (1) ─── (N) evaluation_rounds
@@ -470,7 +475,7 @@ Response: { id, manager_id, job_title, status: "pending", ... }
 Request:  { note: "Approved, proceed with job posting." }
 Response: { id, status: "approved", approved_at: "..." }
 ```
-→ Triggers creation of a new `job_post` in `draft` status.
+→ Allows an internal recruiter to create a `job_post` from the approved request.
 
 **POST `/api/v1/manager-requests/:id/return`**
 ```
@@ -484,10 +489,12 @@ Response: { id, status: "returned_for_clarification", returned_reason: "..." }
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
+| POST | `/api/v1/job-posts` | Create from an approved manager request | internal_recruiter |
 | GET | `/api/v1/job-posts` | List job posts (paginated) | All |
 | GET | `/api/v1/job-posts/:id` | Get job post details | All |
 | GET | `/api/v1/job-posts/:id/history` | Revision history | hr_director, internal_recruiter |
-| PUT | `/api/v1/job-posts/:id` | Update job post details | internal_recruiter (creator), hr_director |
+| PUT | `/api/v1/job-posts/:id` | Update job post details | internal_recruiter |
+| PUT | `/api/v1/job-posts/:id/search-methods` | Replace search methods; resets approval to pending | internal_recruiter |
 | PATCH | `/api/v1/job-posts/:id/toggle-active` | Activate/deactivate posting | hr_director |
 
 **PUT `/api/v1/job-posts/:id`**
@@ -503,20 +510,24 @@ Response: { id, title, description, location, qualifications, terms_of_employmen
 ```
 On update: `version` is incremented by 1.
 
+**POST `/api/v1/job-posts`**
+```
+Request:  { manager_request_id: "uuid", location: "Oran, Algeria", terms_of_employment: "Full-time" }
+Response: { id, manager_request_id, title, description, qualifications, search_methods: [], search_methods_status: "draft", version: 1, ... }
+```
+The title, description, and qualifications are initialized from the approved manager request. A request can produce only one job post.
+
 ---
 
-### 6.4 Search Strategies (Step 4)
+### 6.4 Search Methods (Step 4)
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| POST | `/api/v1/job-posts/:id/search-strategies` | Propose search methods | internal_recruiter |
-| GET | `/api/v1/job-posts/:id/search-strategies` | List strategies for a job post | internal_recruiter, hr_director |
-| GET | `/api/v1/search-strategies/:id` | Get strategy details | internal_recruiter, hr_director |
-| POST | `/api/v1/search-strategies/:id/approve` | Approve strategy | hr_director |
-| POST | `/api/v1/search-strategies/:id/reject` | Reject strategy | hr_director |
-| PUT | `/api/v1/search-strategies/:id` | Revise strategy | internal_recruiter (when rejected) |
+| PUT | `/api/v1/job-posts/:id/search-methods` | Submit or revise methods (status becomes pending_approval) | internal_recruiter |
+| POST | `/api/v1/job-posts/:id/search-methods/approve` | Approve pending methods | hr_director |
+| POST | `/api/v1/job-posts/:id/search-methods/reject` | Reject pending methods | hr_director |
 
-**POST `/api/v1/job-posts/:id/search-strategies`**
+**PUT `/api/v1/job-posts/:id/search-methods`**
 ```
 Request:  {
   methods: [
@@ -525,7 +536,7 @@ Request:  {
     { "type": "specialized_firm", "provider": "TopRecruit Agency" }
   ]
 }
-Response: { id, status: "pending_approval", methods: [...], recruiter_id: "..." }
+Response: { id, search_methods_status: "pending_approval", search_methods: [...], ... }
 ```
 
 ---
@@ -535,16 +546,18 @@ Response: { id, status: "pending_approval", methods: [...], recruiter_id: "..." 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
 | POST | `/api/v1/applications` | Create application (upload resume + docs) | internal_recruiter, internal_evaluator |
-| GET | `/api/v1/applications` | List applications (filtered) | internal_recruiter (all), hr_director (all) |
+| GET | `/api/v1/applications` | List applications (filtered by `job_post_id`, `job_post_version`, or `candidate_id`) | internal_recruiter (all), hr_director (all) |
 | GET | `/api/v1/applications/:id` | Get application with documents | internal_recruiter, hr_director |
 | DELETE | `/api/v1/applications/:id` | Remove application | internal_recruiter, hr_director |
 
 **POST `/api/v1/applications`**
 ```
-Request (multipart): resume=<file>, documents=<[file1, file2]>, job_post_id="uuid"
-OR JSON: { job_post_id: "uuid", resume_url: "...", documents: [{ name: "diploma.pdf", url: "..." }] }
+Request (multipart): resume=<file>, documents=<[file1, file2]>, job_post_id="uuid", candidate_id="uuid"
+OR JSON: { job_post_id: "uuid", candidate_id: "uuid", resume_url: "...", documents: [{ name: "diploma.pdf", url: "..." }] }
 Response: { id, job_post_id, job_post_version, candidate_id, resume_url, documents: [...], submitted_at }
 ```
+
+The application creation response must always include `job_post_version`. Filtering or linking applications by candidate alone is insufficient when a candidate has submissions to multiple versions of the same job post.
 
 ---
 
@@ -609,17 +622,18 @@ Response: { id, status: "planning", application_review_ids: [...] }
 ```
 Request:  {
   round_id: "uuid",
-  candidate_id: "uuid",
-  job_post_id: "uuid",
+  application_id: "uuid",
   interview_type_id: "uuid",
   scheduled_at: "2026-01-15T10:00:00Z",
   location: "Office Oran, Room 3",
   type: "technical"
 }
-Response: { id, status: "scheduled", scheduled_at: "..." }
+Response: { id, application_id, candidate_id, job_post_id, job_post_version, status: "scheduled", scheduled_at: "..." }
 ```
 
 To reschedule: use `PUT /api/v1/interviews/:id` with a new `scheduled_at`. Status remains `scheduled` until completed or cancelled.
+
+`candidate_id` and `job_post_id` are returned for display but are not accepted as a substitute for `application_id`. The server derives and validates them from the application. Interview lists must support separate filtering by `job_post_id` and `job_post_version`.
 
 ---
 
@@ -651,8 +665,8 @@ Response: { id, interview_id, evaluator_id, skill_assessed, score, observations,
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| GET | `/api/v1/job-posts/:id/candidates` | List candidates with all evaluations | internal_recruiter, hr_director, hiring_manager |
-| GET | `/api/v1/candidates/:id/profile` | Full candidate profile (resume, interviews, evaluations) | internal_recruiter, hr_director, hiring_manager |
+| GET | `/api/v1/job-posts/:id/candidates` | List candidates with all evaluations, optionally filtered by `job_post_version` | internal_recruiter, hr_director, hiring_manager |
+| GET | `/api/v1/candidates/:id/profile` | Full candidate profile, grouped by `application_id` and `job_post_version` | internal_recruiter, hr_director, hiring_manager |
 | POST | `/api/v1/applications/:id/evaluation-summary` | Create evaluation summary | internal_recruiter |
 | GET | `/api/v1/applications/:id/evaluation-summary` | Get evaluation summary | internal_recruiter, hr_director |
 | PUT | `/api/v1/evaluation-summaries/:id` | Update summary | internal_recruiter |
@@ -702,7 +716,7 @@ If manager and HR Director disagree → HR Director may:
 |--------|------|-------------|-------|
 | GET | `/api/v1/candidate/applications` | List candidate's applications with status | candidate |
 | GET | `/api/v1/candidate/applications/:id` | Get application details | candidate |
-| GET | `/api/v1/candidate/interviews` | List candidate's interviews | candidate |
+| GET | `/api/v1/candidate/interviews` | List candidate's interviews, grouped by `application_id` and `job_post_version` | candidate |
 | GET | `/api/v1/candidate/interviews/:id` | Get interview details (time, location, type) | candidate |
 
 **GET `/api/v1/candidate/applications`**
@@ -711,6 +725,7 @@ Response: [
   {
     application_id: "uuid",
     job_post_id: "uuid",
+    job_post_version: 1,
     job_post_title: "Senior Rust Backend Developer",
     status: "interview_scheduled",
     last_updated: "2026-01-10T00:00:00Z",
@@ -718,6 +733,8 @@ Response: [
   },
   {
     application_id: "uuid",
+    job_post_id: "uuid",
+    job_post_version: 2,
     job_post_title: "Digital Marketing Specialist",
     status: "under_review",
     last_updated: "2026-01-05T00:00:00Z",
@@ -828,8 +845,7 @@ Response: [
 |--------|-----------|-------|
 | Auth | register, login, refresh, logout | 4 |
 | Manager Requests | create, list, get, update, approve, reject, return | 7 |
-| Job Posts | list, get, history, update, toggle-active | 5 |
-| Search Strategies | create, list, get, approve, reject, revise | 6 |
+| Job Posts | create, list, get, history, update, update-search-methods, approve-search-methods, reject-search-methods, toggle-active | 9 |
 | Applications | create, list, get, delete | 4 |
 | Application Reviews | get, update, list-advanced | 3 |
 | Evaluation Rounds | create, list, get, update | 4 |
@@ -840,7 +856,7 @@ Response: [
 | Candidate Portal | list-applications, get-application, list-interviews, get-interview | 4 |
 | Interview Types | create, list, get, update, delete, add-question, list-questions, update-question, delete-question | 9 |
 | Audit | get | 1 |
-| **Total** | | **62** |
+| **Total** | | **60** |
 
 ---
 
@@ -848,8 +864,8 @@ Response: [
 
 1. **Auth** + Accounts CRUD (register, login, JWT)
 2. **Manager Requests** — create, approve/reject/return
-3. **Job Posts** — auto-created from approved requests, CRUD
-4. **Search Strategies** — propose and approve
+3. **Job Posts** — create from approved requests, edit, and approve/reject search methods
+4. **Search method approval** — HR Director reviews recruiter-submitted methods
 5. **Applications** — upload resume + documents
 6. **Application Reviews** — screening, status reviewed/advanced/rejected
 7. **Evaluation Rounds** — internal evaluator creates rounds

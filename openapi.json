@@ -348,6 +348,172 @@
         }
       }
     },
+    "/job-posts": {
+      "post": {
+        "operationId": "createJobPost",
+        "summary": "Create a job post",
+        "description": "Creates a job post from an approved manager request. Internal Recruiter only.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateJobPostInput"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Job post created",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/JobPost"}
+              }
+            }
+          },
+          "400": {"description": "Invalid input data"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal Recruiter role required"},
+          "404": {"description": "Manager request not found"},
+          "409": {"description": "Manager request is not approved or already has a job post"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/job-posts/{id}": {
+      "put": {
+        "operationId": "updateJobPost",
+        "summary": "Update a job post",
+        "description": "Updates the job post's content and increments its version. Internal Recruiter only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateJobPostInput"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Job post updated",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/JobPost"}
+              }
+            }
+          },
+          "400": {"description": "Invalid input data"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal Recruiter role required"},
+          "404": {"description": "Job post not found"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/job-posts/{id}/search-methods": {
+      "put": {
+        "operationId": "updateJobPostSearchMethods",
+        "summary": "Update job-post search methods",
+        "description": "Replaces the job post's search methods, resets HR approval, and increments its version. Internal Recruiter only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateSearchMethodsInput"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search methods updated",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/JobPost"}
+              }
+            }
+          },
+          "400": {"description": "At least one search method with a non-empty type is required"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal Recruiter role required"},
+          "404": {"description": "Job post not found"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/job-posts/{id}/search-methods/approve": {
+      "post": {
+        "operationId": "approveJobPostSearchMethods",
+        "summary": "Approve pending search methods",
+        "description": "HR Director only. Records the approving director and timestamp.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/DecisionNote"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Search methods approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/JobPost"}}}},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Job post not found"},
+          "409": {"description": "Search methods are not pending approval"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/job-posts/{id}/search-methods/reject": {
+      "post": {
+        "operationId": "rejectJobPostSearchMethods",
+        "summary": "Reject pending search methods",
+        "description": "HR Director only. Rejected methods can be revised by a recruiter.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/DecisionNote"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Search methods rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/JobPost"}}}},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Job post not found"},
+          "409": {"description": "Search methods are not pending approval"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
     "/register": {
       "post": {
         "operationId": "register",
@@ -556,6 +722,72 @@
           "additional_info": {"type": "string", "nullable": true},
           "status": {"type": "string", "enum": ["pending", "approved", "rejected", "returned_for_clarification"]},
           "returned_reason": {"type": "string", "nullable": true},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CreateJobPostInput": {
+        "type": "object",
+        "required": ["manager_request_id", "location"],
+        "properties": {
+          "manager_request_id": {"type": "string", "format": "uuid"},
+          "location": {"type": "string"},
+          "terms_of_employment": {"type": "string", "nullable": true}
+        }
+      },
+      "UpdateJobPostInput": {
+        "type": "object",
+        "required": ["title", "description", "location", "qualifications"],
+        "properties": {
+          "title": {"type": "string"},
+          "description": {"type": "string"},
+          "location": {"type": "string"},
+          "qualifications": {"type": "string"},
+          "terms_of_employment": {"type": "string", "nullable": true}
+        }
+      },
+      "UpdateSearchMethodsInput": {
+        "type": "object",
+        "required": ["methods"],
+        "properties": {
+          "methods": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"$ref": "#/components/schemas/SearchMethod"}
+          }
+        }
+      },
+      "SearchMethod": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": {"type": "string"},
+          "provider": {"type": "string", "nullable": true},
+          "url": {"type": "string", "nullable": true},
+          "description": {"type": "string", "nullable": true}
+        }
+      },
+      "JobPost": {
+        "type": "object",
+        "required": ["id", "manager_request_id", "recruiter_id", "title", "description", "location", "qualifications", "search_methods", "search_methods_status", "version", "is_active", "created_at", "updated_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "manager_request_id": {"type": "string", "format": "uuid"},
+          "recruiter_id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "description": {"type": "string"},
+          "location": {"type": "string"},
+          "qualifications": {"type": "string"},
+          "terms_of_employment": {"type": "string", "nullable": true},
+          "search_methods": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SearchMethod"}
+          },
+          "search_methods_status": {"type": "string", "enum": ["draft", "pending_approval", "approved", "rejected"]},
+          "search_methods_approved_by": {"type": "string", "format": "uuid", "nullable": true},
+          "search_methods_approved_at": {"type": "string", "format": "date-time", "nullable": true},
+          "version": {"type": "integer"},
+          "is_active": {"type": "boolean"},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         }
