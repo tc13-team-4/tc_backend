@@ -8,6 +8,7 @@ use crate::middleware;
 use crate::middleware::auth::authenticate; 
 use crate::state::AppState;
 use crate::modules::auth::router::auth_router; 
+use crate::modules::applications::router::applications_router;
 use crate::modules::job_posts::router::job_posts_router;
 use crate::modules::manager_requests::router::manager_requests_router;
 use crate::modules::users::router::users_router;
@@ -18,6 +19,7 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
     .route("/auth", get(health))
     .merge(manager_requests_router())
     .merge(job_posts_router())
+    .merge(applications_router())
     .merge(users_router())
     .route_layer(axum::middleware::from_fn_with_state(
         state.clone(),

@@ -25,8 +25,8 @@ Doxa identified challenges in their recruitment process: information is scattere
 | 2 | **Review and Launch** | HR Director reviews request, consults manager if needed, approves or denies |
 | 3 | **Defining the Profile** | Internal Recruiter drafts job posting based on approved manager request |
 | 4 | **Search Strategy and Distribution** | Internal Recruiter proposes search methods (internal, job boards, professional networks, specialized firm), HR Director approves |
-| 5 | **Receiving Applications** | Internal Recruiter receives, records, and files applications by job opening (resume + documents) |
-| 6 | **Preliminary Screening** | Internal Recruiter reviews applications against desired profile, decides which candidates advance to evaluation, documents reasons |
+| 5 | **Receiving Applications** | Internal Recruiter receives, records, and links applications by job opening (resume + supporting documents) |
+| 6 | **Preliminary Screening** | Internal Recruiter reviews applications against the desired profile, decides whether to advance/reject or refer to the hiring manager, and may attach supporting document links |
 | 7 | **Candidate Evaluation** | Internal Evaluator designates operational evaluators, schedules interviews. Candidate confirms or requests alternative. Evaluators conduct interviews/tests, record results on evaluation form. |
 | 8 | **Summary of Evaluations** | Internal Recruiter compiles reports, test results, evaluations. Compares candidates based on job criteria. Forwards to HR Director. |
 | 9 | **Final Decision** | HR Director AND Manager review. Both must approve. If additional evaluations needed, process loops. Ends when HR Director records the approved decision. |
@@ -138,18 +138,15 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 |---------------------|----------------|--------------------------------------|
 | id                  | UUID           | PK                                   |
 | application_id      | UUID           | FK → applications.id, UNIQUE, NOT NULL |
-| reviewer_id         | UUID           | FK → accounts.id (internal_recruiter), NOT NULL |
-| score               | INT            | NULL — optional numerical score      |
-| assessment_notes    | TEXT           | NULL — recruiter's screening comments |
+| reviewer_id         | UUID           | FK → accounts.id (internal_recruiter or hiring_manager), NOT NULL |
 | status              | review_status  | NOT NULL                             |
-| manager_consulted   | BOOLEAN        | Default FALSE                        |
-| manager_feedback    | TEXT           | NULL — if consulted                  |
+| advancement_documents | JSONB        | NULL — links to application documents supporting advancement |
 | created_at          | TIMESTAMPTZ    | default now()                        |
 | updated_at          | TIMESTAMPTZ    | default now()                        |
 
-**`review_status` enum:** `reviewed`, `advanced`, `rejected`
+**`review_status` enum:** `not_reviewed`, `pending_manager`, `advanced`, `rejected`
 
-**Process rule:** Internal Recruiter screens → may consult manager → status changes to one of: `reviewed`, `advanced`, or `rejected`. Only `advanced` candidates proceed to Step 7.
+**Process rule:** An application without a review has state `not_reviewed`. The Internal Recruiter decides whether to advance or reject an application. The recruiter may instead refer it to the Hiring Manager, setting `pending_manager`; only the Hiring Manager responsible for the job request can then decide `advanced` or `rejected`. Only `advanced` applications proceed to Step 7. `advancement_documents` may be null; if provided, links must refer to the application's CV or supporting documents. Recruiters do not record scores or screening notes.
 
 ---
 
@@ -347,7 +344,7 @@ CREATE TYPE strategy_status AS ENUM (
 );
 
 CREATE TYPE review_status AS ENUM (
-  'reviewed', 'advanced', 'rejected'
+  'not_reviewed', 'pending_manager', 'advanced', 'rejected'
 );
 
 CREATE TYPE round_status AS ENUM (
@@ -421,16 +418,11 @@ final_decisions (1) ─── (1) evaluation_summaries (via eval_summary)
 
 | Method | Path | Description | Access |
 |--------|------|-------------|--------|
-| POST | `/api/v1/auth/register` | Create account + return JWT tokens | Public |
 | POST | `/api/v1/auth/login` | Authenticate, return JWT tokens | Public |
 | POST | `/api/v1/auth/refresh` | Refresh access token | Public (with refresh token) |
 | POST | `/api/v1/auth/logout` | Invalidate refresh token | Authenticated |
 
-**POST `/api/v1/auth/register`**
-```
-Request:  { name, email, password, role }
-Response: { id, name, email, role, access_token, refresh_token }
-```
+Accounts are provisioned through database migrations; public self-registration is not supported.
 
 **POST `/api/v1/auth/login`**
 ```
@@ -545,16 +537,16 @@ Response: { id, search_methods_status: "pending_approval", search_methods: [...]
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| POST | `/api/v1/applications` | Create application (upload resume + docs) | internal_recruiter, internal_evaluator |
-| GET | `/api/v1/applications` | List applications (filtered by `job_post_id`, `job_post_version`, or `candidate_id`) | internal_recruiter (all), hr_director (all) |
+| POST | `/api/v1/applications` | Create application (record resume and document links) | internal_recruiter |
+| GET | `/api/v1/applications` | List applications for a job post (query `job_post_id`) | internal_recruiter, hiring_manager |
+| GET | `/api/v1/applications/advanced` | List applications advanced to evaluation (optionally filtered by `job_post_id`) | hr_director |
 | GET | `/api/v1/applications/:id` | Get application with documents | internal_recruiter, hr_director |
 | DELETE | `/api/v1/applications/:id` | Remove application | internal_recruiter, hr_director |
 
 **POST `/api/v1/applications`**
 ```
-Request (multipart): resume=<file>, documents=<[file1, file2]>, job_post_id="uuid", candidate_id="uuid"
-OR JSON: { job_post_id: "uuid", candidate_id: "uuid", resume_url: "...", documents: [{ name: "diploma.pdf", url: "..." }] }
-Response: { id, job_post_id, job_post_version, candidate_id, resume_url, documents: [...], submitted_at }
+Request: { job_post_id: "uuid", candidate_id: "uuid", resume_url: "https://...", documents: [{ name: "diploma.pdf", url: "https://..." }] }
+Response: { id, job_post_id, job_post_version, candidate_id, resume_url, documents: [{ name: "diploma.pdf", url: "https://...", uploaded_at: "..." }], submitted_at }
 ```
 
 The application creation response must always include `job_post_version`. Filtering or linking applications by candidate alone is insufficient when a candidate has submissions to multiple versions of the same job post.
@@ -565,23 +557,20 @@ The application creation response must always include `job_post_version`. Filter
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| GET | `/api/v1/job-posts/:id/applications` | List all applications for a job post | internal_recruiter, hiring_manager, hr_director |
+| GET | `/api/v1/job-posts/:id/applications` | List all applications for a job post | internal_recruiter, hiring_manager |
 | GET | `/api/v1/applications/:id/review` | Get screening review | internal_recruiter, hiring_manager |
-| PUT | `/api/v1/applications/:id/review` | Submit screening decision | internal_recruiter |
-| GET | `/api/v1/applications/:id/advanced` | List advanced candidates | internal_recruiter, hr_director |
+| PUT | `/api/v1/applications/:id/review` | Decide `advanced`/`rejected` or refer for manager decision | internal_recruiter |
+| PUT | `/api/v1/applications/:id/review/manager-decision` | Decide a referred application | hiring_manager (job owner only) |
+| GET | `/api/v1/applications/advanced` | List applications advanced to evaluation | hr_director |
 
 **PUT `/api/v1/applications/:id/review`**
 ```
-Request:  {
-  score: 8,
-  assessment_notes: "Strong background in data analysis and banking projects. Power BI proficiency confirmed.",
-  manager_consulted: true,
-  manager_feedback: "Agrees, the banking experience is a plus."
-}
-Response: { id, application_id, status: "advanced", updated_at }
+Request:  { status: "pending_manager" }
+OR         { status: "advanced", advancement_documents: ["https://..."] }
+OR         { status: "rejected" }
 ```
 
-On status `advanced`: an `evaluation_round` entry is created for this candidate.
+The job owner submits `{ status: "advanced", advancement_documents?: [...] }` or `{ status: "rejected" }` to the manager-decision route. Recruiters cannot override an application while it is pending the manager's decision. Advanced applications are eligible for Step 7; the Internal Evaluator creates and coordinates the evaluation round. HR Directors see only advanced applications through the advanced-applications route.
 
 ---
 
@@ -866,8 +855,8 @@ Response: [
 2. **Manager Requests** — create, approve/reject/return
 3. **Job Posts** — create from approved requests, edit, and approve/reject search methods
 4. **Search method approval** — HR Director reviews recruiter-submitted methods
-5. **Applications** — upload resume + documents
-6. **Application Reviews** — screening, status reviewed/advanced/rejected
+5. **Applications** — record resume and document links
+6. **Application Reviews** — screening, status not_reviewed/pending_manager/advanced/rejected
 7. **Evaluation Rounds** — internal evaluator creates rounds
 8. **Interview Types & Questions** — admin setup
 9. **Interviews** — schedule, reschedule (via PUT), cancel, start, complete

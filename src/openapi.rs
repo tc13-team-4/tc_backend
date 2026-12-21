@@ -532,6 +532,174 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     }
                 }
             },
+            "/applications": {
+                "get": {
+                    "operationId": "listApplications",
+                    "summary": "List applications for a job post",
+                    "description": "Returns all applications for the specified job post, including each screening status. Internal recruiters can view all posts; hiring managers can view only posts they own.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "job_post_id",
+                        "in": "query",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "responses": {
+                        "200": {
+                            "description": "Applications for the job post",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {"$ref": "#/components/schemas/Application"}
+                                    }
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid job_post_id"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Internal Recruiter role required, or a hiring manager must own the job post"},
+                        "404": {"description": "Job post not found"},
+                        "500": {"description": "Internal server error"}
+                    }
+                },
+                "post": {
+                    "operationId": "createApplication",
+                    "summary": "Record an application",
+                    "description": "Internal Recruiter only. Records a candidate application against the current job-post version, with a CV link and optional supporting documents.",
+                    "security": [{"bearerAuth": []}],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/CreateApplicationInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "201": {
+                            "description": "Application recorded",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Application"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid application data or candidate role"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Internal Recruiter role required"},
+                        "404": {"description": "Candidate or job post not found"},
+                        "409": {"description": "Application already exists for this candidate and job-post version"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/applications/{id}/review": {
+                "put": {
+                    "operationId": "updateApplicationReview",
+                    "summary": "Decide or refer an application",
+                    "description": "Internal Recruiter only. Set status to pending_manager to request the job's hiring manager to decide, or decide advanced/rejected directly. Optional advancement_documents must reference links already attached to the application.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/ApplicationReviewInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Application review saved",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Application"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid review data"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Internal Recruiter role required"},
+                        "409": {"description": "The manager must decide an application pending manager input"},
+                        "404": {"description": "Application not found"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/applications/{id}/review/manager-decision": {
+                "put": {
+                    "operationId": "decideApplicationReviewAsManager",
+                    "summary": "Decide an application referred by the recruiter",
+                    "description": "Only the hiring manager associated with the job post may decide an application whose status is pending_manager. The manager may advance or reject it.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/ApplicationReviewInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Manager decision saved",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Application"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid review data"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Only the hiring manager for this job post may decide"},
+                        "404": {"description": "Application not found"},
+                        "409": {"description": "Application is not waiting for a manager decision"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/applications/advanced": {
+                "get": {
+                    "operationId": "listAdvancedApplications",
+                    "summary": "List applications advanced to evaluation",
+                    "description": "HR Director only. Returns only applications with status advanced; optionally filter by job post.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "job_post_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "responses": {
+                        "200": {
+                            "description": "Advanced applications with their supporting document links",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {"$ref": "#/components/schemas/Application"}
+                                    }
+                                }
+                            }
+                        },
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "HR Director role required"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
             "/login": {
                 "post": {
                     "operationId": "login",
@@ -738,6 +906,86 @@ pub async fn serve_openapi() -> impl IntoResponse {
                         "is_active": {"type": "boolean"},
                         "created_at": {"type": "string", "format": "date-time"},
                         "updated_at": {"type": "string", "format": "date-time"}
+                    }
+                },
+                "ApplicationDocumentInput": {
+                    "type": "object",
+                    "required": ["name", "url"],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "url": {"type": "string", "format": "uri"}
+                    }
+                },
+                "CreateApplicationInput": {
+                    "type": "object",
+                    "required": ["job_post_id", "candidate_id", "resume_url"],
+                    "properties": {
+                        "job_post_id": {"type": "string", "format": "uuid"},
+                        "candidate_id": {"type": "string", "format": "uuid"},
+                        "resume_url": {"type": "string", "format": "uri", "description": "Link to the candidate CV"},
+                        "documents": {
+                            "type": "array",
+                            "default": [],
+                            "items": {"$ref": "#/components/schemas/ApplicationDocumentInput"}
+                        }
+                    }
+                },
+                "ApplicationDocument": {
+                    "type": "object",
+                    "required": ["name", "url", "uploaded_at"],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "url": {"type": "string", "format": "uri"},
+                        "uploaded_at": {"type": "string", "format": "date-time"}
+                    }
+                },
+                "Application": {
+                    "type": "object",
+                    "required": ["id", "job_post_id", "job_post_version", "candidate_id", "resume_url", "documents", "submitted_at", "created_at", "updated_at", "review_status", "advancement_documents", "review_id", "reviewer_id", "review_created_at", "review_updated_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "job_post_id": {"type": "string", "format": "uuid"},
+                        "job_post_version": {"type": "integer"},
+                        "candidate_id": {"type": "string", "format": "uuid"},
+                        "resume_url": {"type": "string", "format": "uri"},
+                        "documents": {
+                            "type": "array",
+                            "items": {"$ref": "#/components/schemas/ApplicationDocument"}
+                        },
+                        "submitted_at": {"type": "string", "format": "date-time"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"},
+                        "review_status": {
+                            "$ref": "#/components/schemas/ReviewStatus"
+                        },
+                        "advancement_documents": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {"type": "string", "format": "uri"}
+                        },
+                        "review_id": {"type": "string", "format": "uuid", "nullable": true},
+                        "reviewer_id": {"type": "string", "format": "uuid", "nullable": true},
+                        "review_created_at": {"type": "string", "format": "date-time", "nullable": true},
+                        "review_updated_at": {"type": "string", "format": "date-time", "nullable": true}
+                    }
+                },
+                "ReviewStatus": {
+                    "type": "string",
+                    "enum": ["not_reviewed", "reviewed", "pending_manager", "advanced", "rejected"]
+                },
+                "ApplicationReviewInput": {
+                    "type": "object",
+                    "required": ["status"],
+                    "properties": {
+                        "status": {
+                            "$ref": "#/components/schemas/ReviewStatus",
+                            "description": "Use pending_manager, advanced, or rejected for recruiter decisions; use advanced or rejected for manager decisions."
+                        },
+                        "advancement_documents": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {"type": "string", "format": "uri"}
+                        }
                     }
                 },
                 "ErrorResponse": {
