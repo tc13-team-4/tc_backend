@@ -532,55 +532,6 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     }
                 }
             },
-            "/register": {
-                "post": {
-                    "operationId": "register",
-                    "summary": "Register an account",
-                    "description": "Creates an account and returns an access token.",
-                    "requestBody": {
-                        "required": true,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RegisterRequest"
-                                }
-                            }
-                        }
-                    },
-                    "responses": {
-                        "201": {
-                            "description": "Account created",
-                            "content": {
-                                "application/json": {
-                                    "schema": {
-                                        "$ref": "#/components/schemas/RegisterResponse"
-                                    }
-                                }
-                            }
-                        },
-                        "409": {
-                            "description": "Email already registered",
-                            "content": {
-                                "application/json": {
-                                    "schema": {
-                                        "$ref": "#/components/schemas/ErrorResponse"
-                                    }
-                                }
-                            }
-                        },
-                        "500": {
-                            "description": "Internal server error",
-                            "content": {
-                                "application/json": {
-                                    "schema": {
-                                        "$ref": "#/components/schemas/ErrorResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
             "/login": {
                 "post": {
                     "operationId": "login",
@@ -651,16 +602,6 @@ pub async fn serve_openapi() -> impl IntoResponse {
                         "candidate"
                     ]
                 },
-                "RegisterRequest": {
-                    "type": "object",
-                    "required": ["name", "email", "password", "role"],
-                    "properties": {
-                        "name": {"type": "string"},
-                        "email": {"type": "string", "format": "email"},
-                        "password": {"type": "string"},
-                        "role": {"$ref": "#/components/schemas/AccountRole"}
-                    }
-                },
                 "LoginRequest": {
                     "type": "object",
                     "required": ["email", "password", "role"],
@@ -668,17 +609,6 @@ pub async fn serve_openapi() -> impl IntoResponse {
                         "email": {"type": "string", "format": "email"},
                         "password": {"type": "string"},
                         "role": {"$ref": "#/components/schemas/AccountRole"}
-                    }
-                },
-                "RegisterResponse": {
-                    "type": "object",
-                    "required": ["id", "name", "email", "role", "access_token"],
-                    "properties": {
-                        "id": {"type": "string", "format": "uuid"},
-                        "name": {"type": "string"},
-                        "email": {"type": "string", "format": "email"},
-                        "role": {"$ref": "#/components/schemas/AccountRole"},
-                        "access_token": {"type": "string"}
                     }
                 },
                 "LoginResponse": {
