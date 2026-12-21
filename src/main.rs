@@ -15,9 +15,13 @@ async fn main() {
     let jwt_secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
     let state = AppState::new(pool, jwt_secret);
 
-    let listener = TcpListener::bind("0.0.0.0:3100")
+    let port = std::env::var("PORT")
+        .expect("PORT must be set")
+        .parse::<u16>()
+        .expect("PORT must be a valid port number");
+    let listener = TcpListener::bind(("0.0.0.0", port))
         .await
-        .expect("failed to bind to port 3100");
+        .expect("failed to bind to 0.0.0.0 on PORT");
 
     let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
