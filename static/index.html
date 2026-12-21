@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TC Project - API Documentation</title>
+  <link rel="stylesheet" href="./swagger-ui.css" />
+  <link rel="icon" href="./favicon-32x32.png" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="./swagger-ui-bundle.js"></script>
+  <script src="./swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      const ui = SwaggerUIBundle({
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        displayOperationId: true,
+        displayRequestDuration: true,
+        defaultModelsExpandDepth: 1,
+        defaultModelExpandDepth: 1,
+        defaultModelRendering: 'example',
+        persistAuthorization: true,
+        validatorUrl: null,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        layout: 'StandaloneLayout',
+        // Point this to your OpenAPI spec endpoint once it exists
+        url: '/openapi.json',
+        docExpansion: 'list',
+        filter: true
+      });
+      window.ui = ui;
+    };
+  </script>
+</body>
+</html>
