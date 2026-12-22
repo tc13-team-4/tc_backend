@@ -3,7 +3,7 @@
   "info": {
     "title": "TC Project API",
     "version": "0.1.0",
-    "description": "API documentation for TC Project"
+    "description": "API documentation for TC Project. Requests are limited to 60 per minute per client IP (with an initial burst of up to 60); excess requests receive HTTP 429."
   },
   "paths": {
     "/": {

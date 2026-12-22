@@ -1,5 +1,6 @@
 use axum::serve;
 use dotenvy::dotenv;
+use std::net::SocketAddr;
 use tc_project::{app::app, db::pool::create_pool, state::AppState};
 use tokio::net::TcpListener;
 
@@ -33,5 +34,10 @@ async fn main() {
     let addr = listener.local_addr().unwrap();
     println!("listening on {}", addr);
 
-    serve(listener, app(state)).await.expect("server error");
+    serve(
+        listener,
+        app(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("server error");
 }

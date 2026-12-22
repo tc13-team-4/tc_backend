@@ -2,6 +2,8 @@ use axum::{
     routing::get,
     Router,
 };
+use std::{sync::Arc, time::Duration};
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
 use tower_http::services::ServeDir;
 use crate::openapi::serve_openapi;
 use crate::middleware::auth::authenticate; 
@@ -49,9 +51,28 @@ pub fn  public_routes(state : AppState )-> Router<AppState>{
 
 }
 pub fn  app(state : AppState )-> Router{
+    let governor_config = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_second(1)
+            .burst_size(60)
+            .finish()
+            .expect("valid rate-limit configuration"),
+    );
+    let limiter = governor_config.limiter().clone();
+    tokio::spawn(async move {
+        let mut cleanup = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            cleanup.tick().await;
+            limiter.retain_recent();
+        }
+    });
+
     Router::new()
     .merge(public_routes(state.clone()))
     .merge(protected_routes(state.clone()))
+    .layer(GovernorLayer {
+        config: governor_config,
+    })
     .with_state(state)
 }
     
