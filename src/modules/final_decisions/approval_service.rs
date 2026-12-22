@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::errors::app_error::AppError;
 use crate::models::accounts::{Account, AccountRole};
 use crate::models::final_decisions::{FinalDecision, FinalDecisionStatus};
+use crate::modules::evaluations::service::application_evaluations_complete;
 use crate::modules::final_decisions::schemas::{FinalDecisionChoice, FinalDecisionInput};
 
 #[derive(sqlx::FromRow)]
@@ -39,47 +40,6 @@ async fn load_application_context(
         AppError::Internal(format!("failed to load final-decision application: {error}"))
     })?
     .ok_or_else(|| AppError::NotFound("application not found".into()))
-}
-
-async fn ensure_evaluations_complete(
-    transaction: &mut Transaction<'_, Postgres>,
-    application_id: Uuid,
-) -> Result<(), AppError> {
-    let ready = sqlx::query_scalar::<_, bool>(
-        r#"
-        SELECT
-            EXISTS (
-                SELECT 1
-                FROM interviews i
-                JOIN evaluations e ON e.interview_id = i.id
-                WHERE i.application_id = $1
-            )
-            AND NOT EXISTS (
-                SELECT 1
-                FROM interviews i
-                LEFT JOIN evaluations e ON e.interview_id = i.id
-                WHERE i.application_id = $1
-                  AND (
-                      i.candidate_response = 'pending'
-                      OR (i.candidate_response = 'accepted' AND e.id IS NULL)
-                  )
-            )
-        "#,
-    )
-    .bind(application_id)
-    .fetch_one(&mut **transaction)
-    .await
-    .map_err(|error| {
-        AppError::Internal(format!("failed to check application evaluations: {error}"))
-    })?;
-
-    if !ready {
-        return Err(AppError::Conflict(
-            "final decisions require completed interview evaluations".into(),
-        ));
-    }
-
-    Ok(())
 }
 
 fn approval_value(decision: FinalDecisionChoice) -> bool {
@@ -257,7 +217,11 @@ pub async fn submit_final_decision(
         ));
     }
 
-    ensure_evaluations_complete(&mut transaction, application_id).await?;
+    if !application_evaluations_complete(&mut transaction, application_id).await? {
+        return Err(AppError::Conflict(
+            "final decisions require completed interview evaluations".into(),
+        ));
+    }
     create_pending_decision(&mut transaction, &context).await?;
     let current = load_final_decision(&mut transaction, application_id).await?;
     let approval = approval_value(input.decision);

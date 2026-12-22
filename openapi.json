@@ -673,6 +673,101 @@
         }
       }
     },
+    "/applications/{application_id}/evaluations": {
+      "get": {
+        "operationId": "listApplicationEvaluations",
+        "summary": "List evaluations for an application",
+        "description": "Returns interview evaluations for the application. Available to internal recruiters only.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "responses": {
+          "200": {
+            "description": "Application evaluations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/Evaluation"}
+                }
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal recruiter role required"},
+          "404": {"description": "Application not found"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
+    "/applications/{application_id}/evaluation-summaries": {
+      "get": {
+        "operationId": "getEvaluationSummary",
+        "summary": "Get a submitted evaluation summary",
+        "description": "Returns the submitted evaluation summary for an application. Available to HR Directors and the Hiring Manager responsible for the application. Draft summaries are not exposed.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "responses": {
+          "200": {
+            "description": "Submitted evaluation summary",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/EvaluationSummary"}
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Hiring Manager or HR Director role required, and Hiring Managers must own the application"},
+          "404": {"description": "Application or submitted evaluation summary not found"},
+          "500": {"description": "Internal server error"}
+        }
+      },
+      "post": {
+        "operationId": "createEvaluationSummary",
+        "summary": "Create an evaluation summary",
+        "description": "Creates the application's recruiter-authored summary. Status defaults to draft; submitting to HR requires all interview evaluations to be complete.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [{
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateEvaluationSummaryInput"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evaluation summary created",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/EvaluationSummary"}
+              }
+            }
+          },
+          "400": {"description": "Summary cannot be blank"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal recruiter role required"},
+          "404": {"description": "Application not found"},
+          "409": {"description": "No evaluations available, evaluations are incomplete for submission, or a summary already exists"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
     "/login": {
       "post": {
         "operationId": "login",
@@ -1258,6 +1353,34 @@
           "observations": {"type": "string"},
           "reasoning": {"type": "string"},
           "overall_assessment": {"type": "string", "enum": ["excellent", "good", "average", "poor"], "nullable": true},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "EvaluationSummaryStatus": {
+        "type": "string",
+        "enum": ["draft", "submitted_to_hr"]
+      },
+      "CreateEvaluationSummaryInput": {
+        "type": "object",
+        "required": ["summary"],
+        "properties": {
+          "summary": {"type": "string", "minLength": 1},
+          "criteria_comparison": {"type": "array", "items": {}},
+          "status": {"$ref": "#/components/schemas/EvaluationSummaryStatus", "default": "draft"}
+        }
+      },
+      "EvaluationSummary": {
+        "type": "object",
+        "required": ["id", "application_id", "recruiter_id", "summary", "criteria_comparison", "status", "created_at", "updated_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "recruiter_id": {"type": "string", "format": "uuid"},
+          "summary": {"type": "string"},
+          "criteria_comparison": {"type": "array", "items": {}},
+          "status": {"$ref": "#/components/schemas/EvaluationSummaryStatus"},
+          "submitted_to_hr_at": {"type": "string", "format": "date-time", "nullable": true},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         }

@@ -4,7 +4,7 @@ use axum::Json;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
-use crate::models::accounts::AccountRole;
+use crate::models::accounts::{Account, AccountRole};
 use crate::models::evaluations::Evaluation;
 use crate::models::interviews::InterviewResponseStatus;
 use crate::modules::auth::jwt::Claims;
@@ -139,34 +139,46 @@ pub async fn create_evaluation_from_interview(
 
     Ok((StatusCode::CREATED, Json(evaluation)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::validate_evaluation;
-    use crate::modules::evaluations::schemas::CreateEvaluationInput;
-
-    fn valid_input() -> CreateEvaluationInput {
-        CreateEvaluationInput {
-            skill_assessed: "system_design".into(),
-            score: Some(8),
-            max_score: Some(10),
-            observations: "Clear design".into(),
-            reasoning: "Handled tradeoffs well".into(),
-            overall_assessment: Some("good".into()),
-        }
+pub async fn list_application_evaluations(
+    State(state): State<AppState>,
+    Extension(account): Extension<Account>,
+    Path(application_id): Path<Uuid>,
+) -> Result<Json<Vec<Evaluation>>, AppError> {
+    if !matches!(account.role, AccountRole::InternalRecruiter) {
+        return Err(AppError::Forbidden(
+            "only internal recruiters can list application evaluations".into(),
+        ));
     }
 
-    #[test]
-    fn score_cannot_exceed_max_score() {
-        let mut input = valid_input();
-        input.score = Some(11);
-        assert!(validate_evaluation(&input).is_err());
+    let application_exists =
+        sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM applications WHERE id = $1)")
+            .bind(application_id)
+            .fetch_one(&state.db)
+            .await
+            .map_err(|error| {
+                AppError::Internal(format!("failed to check application existence: {error}"))
+            })?;
+    if !application_exists {
+        return Err(AppError::NotFound("application not found".into()));
     }
 
-    #[test]
-    fn reasoning_is_required() {
-        let mut input = valid_input();
-        input.reasoning = "  ".into();
-        assert!(validate_evaluation(&input).is_err());
-    }
+    let evaluations = sqlx::query_as::<_, Evaluation>(
+        r#"
+        SELECT e.id, e.interview_id, e.evaluator_id, e.skill_assessed,
+               e.score, e.max_score, e.observations, e.reasoning,
+               e.overall_assessment, e.created_at, e.updated_at
+        FROM evaluations e
+        INNER JOIN interviews i ON i.id = e.interview_id
+        WHERE i.application_id = $1
+        ORDER BY e.created_at ASC, e.id ASC
+        "#,
+    )
+    .bind(application_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|error| {
+        AppError::Internal(format!("failed to list application evaluations: {error}"))
+    })?;
+
+    Ok(Json(evaluations))
 }

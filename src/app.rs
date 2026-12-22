@@ -10,6 +10,7 @@ use crate::state::AppState;
 use crate::modules::auth::router::auth_router; 
 use crate::modules::applications::router::applications_router;
 use crate::modules::evaluations::router::evaluations_router;
+use crate::modules::evaluation_summaries::router::evaluation_summaries_router;
 use crate::modules::final_decisions::router::final_decisions_router;
 use crate::modules::interviews::router::interviews_router;
 use crate::modules::job_posts::router::job_posts_router;
@@ -24,6 +25,7 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
     .merge(job_posts_router())
     .merge(applications_router())
     .merge(evaluations_router())
+    .merge(evaluation_summaries_router())
     .merge(final_decisions_router())
     .merge(interviews_router())
     .merge(users_router())

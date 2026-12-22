@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod applications;
 pub mod evaluations;
+pub mod evaluation_summaries;
 pub mod final_decisions;
 pub mod job_posts;
 pub mod manager_requests;
