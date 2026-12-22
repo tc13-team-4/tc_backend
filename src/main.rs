@@ -12,7 +12,9 @@ async fn main() {
         .await
         .expect("failed to create db pool");
 
-    sqlx::migrate!("./migrations")
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator
         .run(&pool)
         .await
         .expect("failed to run database migrations");
