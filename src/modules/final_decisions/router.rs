@@ -34,7 +34,7 @@ pub fn final_decisions_router() -> Router<AppState> {
 
     let manager_decisions = Router::new()
         .route(
-            "/applications/:application_id/final-decision",
+            "/applications/:application_id/manager-decision",
             post(submit_manager_decision),
         )
         .route_layer(from_fn(require_hiring_manager));
