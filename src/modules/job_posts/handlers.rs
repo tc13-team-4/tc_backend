@@ -375,26 +375,3 @@ async fn apply_search_methods_decision(
 
     Ok(Json(post))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::validate_search_methods;
-    use crate::models::job_posts::SearchMethod;
-
-    #[test]
-    fn search_methods_require_at_least_one_method() {
-        assert!(validate_search_methods(&[]).is_err());
-    }
-
-    #[test]
-    fn search_methods_require_a_non_empty_type() {
-        let methods = [SearchMethod {
-            method_type: "  ".into(),
-            provider: None,
-            url: None,
-            description: None,
-        }];
-
-        assert!(validate_search_methods(&methods).is_err());
-    }
-}

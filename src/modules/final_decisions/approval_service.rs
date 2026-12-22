@@ -1,6 +1,7 @@
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
+use crate::email::{HiredCandidateEmail, SmtpEmailSender};
 use crate::errors::app_error::AppError;
 use crate::models::accounts::{Account, AccountRole};
 use crate::models::final_decisions::{FinalDecision, FinalDecisionStatus};
@@ -37,7 +38,9 @@ async fn load_application_context(
     .fetch_optional(&mut **transaction)
     .await
     .map_err(|error| {
-        AppError::Internal(format!("failed to load final-decision application: {error}"))
+        AppError::Internal(format!(
+            "failed to load final-decision application: {error}"
+        ))
     })?
     .ok_or_else(|| AppError::NotFound("application not found".into()))
 }
@@ -71,6 +74,13 @@ fn resolved_status(
         }
         _ => FinalDecisionStatus::Pending,
     }
+}
+
+fn should_send_hired_email(
+    previous_status: FinalDecisionStatus,
+    updated_status: FinalDecisionStatus,
+) -> bool {
+    previous_status == FinalDecisionStatus::Pending && updated_status == FinalDecisionStatus::Hired
 }
 
 async fn create_pending_decision(
@@ -190,6 +200,7 @@ pub async fn submit_final_decision(
     account: &Account,
     application_id: Uuid,
     input: FinalDecisionInput,
+    email_sender: Option<&SmtpEmailSender>,
 ) -> Result<FinalDecision, AppError> {
     if !matches!(
         account.role,
@@ -258,17 +269,15 @@ pub async fn submit_final_decision(
     )
     .await?;
 
+    let send_hired_email = should_send_hired_email(current.final_status, updated.final_status);
+
     let stage = match (account.role, input.decision) {
-        (AccountRole::HiringManager, FinalDecisionChoice::Agree) => {
-            "manager_final_decision_agreed"
-        }
+        (AccountRole::HiringManager, FinalDecisionChoice::Agree) => "manager_final_decision_agreed",
         (AccountRole::HiringManager, FinalDecisionChoice::Disagree) => {
             "manager_final_decision_disagreed"
         }
         (AccountRole::HrDirector, FinalDecisionChoice::Agree) => "hr_final_decision_agreed",
-        (AccountRole::HrDirector, FinalDecisionChoice::Disagree) => {
-            "hr_final_decision_disagreed"
-        }
+        (AccountRole::HrDirector, FinalDecisionChoice::Disagree) => "hr_final_decision_disagreed",
         _ => {
             return Err(AppError::Forbidden(
                 "only hiring managers and HR Directors can submit final decisions".into(),
@@ -291,9 +300,53 @@ pub async fn submit_final_decision(
         AppError::Internal(format!("failed to record final decision history: {error}"))
     })?;
 
-    transaction.commit().await.map_err(|error| {
-        AppError::Internal(format!("failed to commit final decision: {error}"))
-    })?;
+    transaction
+        .commit()
+        .await
+        .map_err(|error| AppError::Internal(format!("failed to commit final decision: {error}")))?;
+
+    if send_hired_email {
+        let Some(sender) = email_sender else {
+            eprintln!(
+                "application {} was hired, but SMTP is not configured; congratulations email was not sent",
+                application_id
+            );
+            return Ok(updated);
+        };
+
+        match sqlx::query_as::<_, HiredCandidateEmail>(
+            r#"
+            SELECT candidate.email AS recipient_email,
+                   candidate.name AS candidate_name,
+                   jp.title AS job_title
+            FROM applications a
+            JOIN accounts candidate ON candidate.id = a.candidate_id
+            JOIN job_posts jp ON jp.id = a.job_post_id
+            WHERE a.id = $1
+            "#,
+        )
+        .bind(application_id)
+        .fetch_one(db)
+        .await
+        {
+            Ok(email) => {
+                if let Err(error) = sender.send_hire_congratulations(&email).await {
+                    eprintln!(
+                        "application {} was hired, but the congratulations email failed: {}",
+                        application_id, error
+                    );
+                }
+            }
+            Err(error) => {
+                eprintln!(
+                    "application {} was hired, but candidate details for the congratulations email could not be loaded: {}",
+                    application_id, error
+                );
+            }
+        }
+    }
 
     Ok(updated)
 }
+
+

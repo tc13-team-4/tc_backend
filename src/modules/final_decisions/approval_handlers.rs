@@ -15,7 +15,14 @@ pub async fn submit_manager_decision(
     Path(application_id): Path<Uuid>,
     Json(input): Json<FinalDecisionInput>,
 ) -> Result<Json<FinalDecision>, AppError> {
-    let decision = submit_final_decision(&state.db, &account, application_id, input).await?;
+    let decision = submit_final_decision(
+        &state.db,
+        &account,
+        application_id,
+        input,
+        state.email_sender.as_ref(),
+    )
+    .await?;
     Ok(Json(decision))
 }
 
@@ -25,6 +32,13 @@ pub async fn submit_hr_decision(
     Path(application_id): Path<Uuid>,
     Json(input): Json<FinalDecisionInput>,
 ) -> Result<Json<FinalDecision>, AppError> {
-    let decision = submit_final_decision(&state.db, &account, application_id, input).await?;
+    let decision = submit_final_decision(
+        &state.db,
+        &account,
+        application_id,
+        input,
+        state.email_sender.as_ref(),
+    )
+    .await?;
     Ok(Json(decision))
 }
