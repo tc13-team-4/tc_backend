@@ -4,6 +4,7 @@ use axum::Json;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
+use crate::middleware::authorizations::authorize_role;
 use crate::models::accounts::AccountRole;
 use crate::modules::auth::jwt::Claims;
 use crate::modules::users::schemas::UserResponse;
@@ -33,12 +34,13 @@ pub async fn delete_user(
 ) -> Result<StatusCode, AppError> {
     let requester_id = Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
-        //authorization
-        if claims.role != AccountRole::HrDirector && requester_id != user_id {
-            return Err(AppError::Forbidden(
-                "you can only delete your own account".into(),
-            ));
-        }
+    if requester_id != user_id {
+        authorize_role(
+            &claims,
+            &[AccountRole::HrDirector],
+            "you can only delete your own account",
+        )?;
+    }
 
     let result = sqlx::query("DELETE FROM accounts WHERE id = $1")
         .bind(user_id)

@@ -1,0 +1,33 @@
+meta {
+  name: decideApplicationReviewAsManager
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/applications/:id/review/manager-decision
+  body: json
+  auth: bearer
+}
+
+params:path {
+  id: 90000000-0000-4000-8000-000000000098
+}
+
+auth:bearer {
+  token: {{managerToken}}
+}
+
+body:json {
+  {
+    "status": "advanced"
+  }
+}
+
+assert {
+  res.status: 404
+}
+
+docs {
+  Updates an application review as its hiring manager. This request expects 404 because the test database has no application with this ID.
+}

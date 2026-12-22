@@ -1,0 +1,32 @@
+meta {
+  name: createApplication
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/applications
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "job_post_id": "90000000-0000-4000-8000-000000000099",
+    "candidate_id": "10000000-0000-4000-8000-000000000005",
+    "resume_url": "https://example.invalid/resume.pdf",
+    "documents": []
+  }
+}
+
+assert {
+  res.status: 404
+}
+
+docs {
+  Records an application. This request expects 404 because the test database has no job post with this ID.
+}

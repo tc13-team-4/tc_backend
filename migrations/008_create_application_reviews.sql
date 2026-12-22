@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS application_reviews (
     score INT,
     assessment_notes TEXT,
     status review_status NOT NULL,
+    advancement_documents JSONB,
     manager_consulted BOOLEAN NOT NULL DEFAULT FALSE,
     manager_feedback TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

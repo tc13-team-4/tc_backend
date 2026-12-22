@@ -1,0 +1,306 @@
+meta {
+  name: createInterview
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/interviews
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "round_id": "",
+    "application_id": "",
+    "interview_type_id": "",
+    "evaluator_id": "",
+    "scheduled_at": "",
+    "location": "",
+    "type": ""
+  }
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Internal recruiters can schedule an interview for an advanced application and assign an operational assessor.
+}
+
+example {
+  name: 201 Response
+  description: Interview scheduled
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 201
+      text: Created
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "id": "",
+          "round_id": "",
+          "application_id": "",
+          "candidate_id": "",
+          "job_post_id": "",
+          "job_post_version": 0,
+          "interview_type_id": "",
+          "evaluator_id": "",
+          "scheduled_at": "",
+          "status": "scheduled",
+          "location": "",
+          "type": "",
+          "created_at": "",
+          "updated_at": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 400 Response
+  description: Invalid round or interview details
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 400
+      text: Bad Request
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: Authentication required
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: Internal recruiter role required
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: Application, round, evaluator, or interview type not found
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 409 Response
+  description: Application review is not advanced
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 409
+      text: Conflict
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 500 Response
+  description: Internal server error
+  
+  request: {
+    url: {{baseUrl}}/interviews
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "round_id": "",
+        "application_id": "",
+        "interview_type_id": "",
+        "evaluator_id": "",
+        "scheduled_at": "",
+        "location": "",
+        "type": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 500
+      text: Internal Server Error
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}

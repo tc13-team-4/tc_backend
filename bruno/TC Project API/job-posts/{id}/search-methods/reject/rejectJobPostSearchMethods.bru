@@ -1,0 +1,265 @@
+meta {
+  name: rejectJobPostSearchMethods
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/job-posts/:id/search-methods/reject
+  body: json
+  auth: bearer
+}
+
+params:path {
+  id: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "note": ""
+  }
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  HR Director only. Rejected methods can be revised by a recruiter.
+}
+
+example {
+  name: 200 Response
+  description: Search methods rejected
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "id": "",
+          "manager_request_id": "",
+          "recruiter_id": "",
+          "title": "",
+          "description": "",
+          "location": "",
+          "qualifications": "",
+          "terms_of_employment": "",
+          "search_methods": [
+            {
+              "type": "",
+              "provider": "",
+              "url": "",
+              "description": ""
+            }
+          ],
+          "search_methods_status": "draft",
+          "search_methods_approved_by": "",
+          "search_methods_approved_at": "",
+          "version": 0,
+          "is_active": false,
+          "created_at": "",
+          "updated_at": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: Authentication required
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: HR Director role required
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: Job post not found
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 409 Response
+  description: Search methods are not pending approval
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 409
+      text: Conflict
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 500 Response
+  description: Internal server error
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods/reject
+    method: POST
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "note": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 500
+      text: Internal Server Error
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}

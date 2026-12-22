@@ -4,6 +4,7 @@ use axum::Json;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
+use crate::middleware::authorizations::authorize_role;
 use crate::models::accounts::AccountRole;
 use crate::models::manager_requests::{ManagerRequest, RequestStatus};
 use crate::modules::auth::jwt::Claims;
@@ -13,14 +14,13 @@ use crate::modules::manager_requests::schemas::{
 use crate::state::AppState;
 
 fn hiring_manager_id(claims: &Claims) -> Result<Uuid, AppError> {
-    if claims.role != AccountRole::HiringManager {
-        return Err(AppError::Forbidden(
-            "only hiring managers can manage their requests".into(),
-        ));
-    }
+    authorize_role(
+        claims,
+        &[AccountRole::HiringManager],
+        "only hiring managers can manage their requests",
+    )?;
 
-    Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::Unauthorized("invalid token subject".into()))
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("invalid token subject".into()))
 }
 
 fn validate_request(input: &ManagerRequestInput) -> Result<(), AppError> {
@@ -70,47 +70,45 @@ pub async fn list_manager_requests(
     Extension(claims): Extension<Claims>,
     Query(filter): Query<ManagerRequestFilter>,
 ) -> Result<Json<Vec<ManagerRequest>>, AppError> {
-    let requests = match claims.role {
-        AccountRole::HiringManager => {
-            let manager_id = Uuid::parse_str(&claims.sub)
-                .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
+    authorize_role(
+        &claims,
+        &[AccountRole::HiringManager, AccountRole::HrDirector],
+        "only hiring managers and HR Directors can list manager requests",
+    )?;
 
-            sqlx::query_as::<_, ManagerRequest>(
-                r#"
-                SELECT id, manager_id, job_title, job_responsibility, required_skills,
-                       number_of_positions, additional_info, status, returned_reason,
-                       created_at, updated_at
-                FROM manager_requests
-                WHERE manager_id = $1
-                  AND ($2::request_status IS NULL OR status = $2)
-                ORDER BY created_at DESC
-                "#,
-            )
-            .bind(manager_id)
-            .bind(filter.status)
-            .fetch_all(&state.db)
-            .await
-        }
-        AccountRole::HrDirector => {
-            sqlx::query_as::<_, ManagerRequest>(
-                r#"
-                SELECT id, manager_id, job_title, job_responsibility, required_skills,
-                       number_of_positions, additional_info, status, returned_reason,
-                       created_at, updated_at
-                FROM manager_requests
-                WHERE $1::request_status IS NULL OR status = $1
-                ORDER BY created_at DESC
-                "#,
-            )
-            .bind(filter.status)
-            .fetch_all(&state.db)
-            .await
-        }
-        _ => {
-            return Err(AppError::Forbidden(
-                "only hiring managers and HR Directors can list manager requests".into(),
-            ));
-        }
+    let requests = if claims.role == AccountRole::HiringManager {
+        let manager_id = Uuid::parse_str(&claims.sub)
+            .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
+
+        sqlx::query_as::<_, ManagerRequest>(
+            r#"
+            SELECT id, manager_id, job_title, job_responsibility, required_skills,
+                   number_of_positions, additional_info, status, returned_reason,
+                   created_at, updated_at
+            FROM manager_requests
+            WHERE manager_id = $1
+              AND ($2::request_status IS NULL OR status = $2)
+            ORDER BY created_at DESC
+            "#,
+        )
+        .bind(manager_id)
+        .bind(filter.status)
+        .fetch_all(&state.db)
+        .await
+    } else {
+        sqlx::query_as::<_, ManagerRequest>(
+            r#"
+            SELECT id, manager_id, job_title, job_responsibility, required_skills,
+                   number_of_positions, additional_info, status, returned_reason,
+                   created_at, updated_at
+            FROM manager_requests
+            WHERE $1::request_status IS NULL OR status = $1
+            ORDER BY created_at DESC
+            "#,
+        )
+        .bind(filter.status)
+        .fetch_all(&state.db)
+        .await
     }
     .map_err(|e| AppError::Internal(format!("failed to list manager requests: {e}")))?;
 
@@ -122,6 +120,12 @@ pub async fn get_manager_request(
     Extension(claims): Extension<Claims>,
     Path(request_id): Path<Uuid>,
 ) -> Result<Json<ManagerRequest>, AppError> {
+    authorize_role(
+        &claims,
+        &[AccountRole::HiringManager, AccountRole::HrDirector],
+        "only hiring managers and HR Directors can view manager requests",
+    )?;
+
     let request = sqlx::query_as::<_, ManagerRequest>(
         r#"
         SELECT id, manager_id, job_title, job_responsibility, required_skills,
@@ -140,22 +144,18 @@ pub async fn get_manager_request(
         return Err(AppError::NotFound("manager request not found".into()));
     };
 
-    match claims.role {
-        AccountRole::HrDirector => Ok(Json(request)),
-        AccountRole::HiringManager => {
-            let manager_id = Uuid::parse_str(&claims.sub)
-                .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
-            if request.manager_id == manager_id {
-                Ok(Json(request))
-            } else {
-                Err(AppError::Forbidden(
-                    "you can only view your own manager requests".into(),
-                ))
-            }
-        }
-        _ => Err(AppError::Forbidden(
-            "only hiring managers and HR Directors can view manager requests".into(),
-        )),
+    if claims.role == AccountRole::HrDirector {
+        return Ok(Json(request));
+    }
+
+    let manager_id = Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
+    if request.manager_id == manager_id {
+        Ok(Json(request))
+    } else {
+        Err(AppError::Forbidden(
+            "you can only view your own manager requests".into(),
+        ))
     }
 }
 
@@ -292,14 +292,13 @@ pub async fn return_manager_request(
 }
 
 fn hr_director_id(claims: &Claims) -> Result<Uuid, AppError> {
-    if claims.role != AccountRole::HrDirector {
-        return Err(AppError::Forbidden(
-            "only HR Directors can review manager requests".into(),
-        ));
-    }
+    authorize_role(
+        claims,
+        &[AccountRole::HrDirector],
+        "only HR Directors can review manager requests",
+    )?;
 
-    Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::Unauthorized("invalid token subject".into()))
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("invalid token subject".into()))
 }
 
 async fn apply_hr_decision(

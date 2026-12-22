@@ -1,0 +1,150 @@
+meta {
+  name: login
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/login
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "",
+    "password": "",
+    "role": "hiring_manager"
+  }
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Authenticates an account and returns an access token.
+}
+
+example {
+  name: 200 Response
+  description: Login successful
+  
+  request: {
+    url: {{baseUrl}}/login
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "email": "",
+        "password": "",
+        "role": "hiring_manager"
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "id": "",
+          "name": "",
+          "role": "hiring_manager",
+          "access_token": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: Invalid email or password
+  
+  request: {
+    url: {{baseUrl}}/login
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "email": "",
+        "password": "",
+        "role": "hiring_manager"
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "error": {
+            "code": "",
+            "message": ""
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 500 Response
+  description: Internal server error
+  
+  request: {
+    url: {{baseUrl}}/login
+    method: POST
+    mode: json
+    body:json: {
+      {
+        "email": "",
+        "password": "",
+        "role": "hiring_manager"
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 500
+      text: Internal Server Error
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "error": {
+            "code": "",
+            "message": ""
+          }
+        }
+      '''
+    }
+  }
+}

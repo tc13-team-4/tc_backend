@@ -1,0 +1,23 @@
+meta {
+  name: listAdvancedApplications
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/applications/advanced
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{hrToken}}
+}
+
+assert {
+  res.status: 200
+}
+
+docs {
+  Lists advanced applications as an HR Director. The isolated test database starts with no applications.
+}

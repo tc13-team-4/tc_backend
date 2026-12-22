@@ -1,0 +1,314 @@
+meta {
+  name: updateJobPostSearchMethods
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/job-posts/:id/search-methods
+  body: json
+  auth: bearer
+}
+
+params:path {
+  id: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "methods": [
+      {
+        "type": "",
+        "provider": "",
+        "url": "",
+        "description": ""
+      }
+    ]
+  }
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Replaces the job post's search methods, resets HR approval, and increments its version. Internal Recruiter only.
+}
+
+example {
+  name: 200 Response
+  description: Search methods updated
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "id": "",
+          "manager_request_id": "",
+          "recruiter_id": "",
+          "title": "",
+          "description": "",
+          "location": "",
+          "qualifications": "",
+          "terms_of_employment": "",
+          "search_methods": [
+            {
+              "type": "",
+              "provider": "",
+              "url": "",
+              "description": ""
+            }
+          ],
+          "search_methods_status": "draft",
+          "search_methods_approved_by": "",
+          "search_methods_approved_at": "",
+          "version": 0,
+          "is_active": false,
+          "created_at": "",
+          "updated_at": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 400 Response
+  description: At least one search method with a non-empty type is required
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 400
+      text: Bad Request
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: Authentication required
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: Internal Recruiter role required
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: Job post not found
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 500 Response
+  description: Internal server error
+  
+  request: {
+    url: {{baseUrl}}/job-posts/:id/search-methods
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "methods": [
+          {
+            "type": "",
+            "provider": "",
+            "url": "",
+            "description": ""
+          }
+        ]
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 500
+      text: Internal Server Error
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}

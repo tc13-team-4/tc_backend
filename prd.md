@@ -155,18 +155,16 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
 | id                  | UUID           | PK                                   |
-| application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
-| job_post_version    | INT            | NOT NULL — snapshot from the application |
-| coordinator_id      | UUID           | FK → accounts.id (internal_evaluator), NOT NULL |
-| interview_type_id   | UUID           | FK → interview_types.id, NOT NULL    |
+| job_post_version    | INT            | NOT NULL — posting version coordinated by this round |
+| coordinator_id      | UUID           | FK → accounts.id (internal_evaluator), NULL until assigned |
 | status              | round_status   | NOT NULL                             |
 | created_at          | TIMESTAMPTZ    | default now()                        |
 | updated_at          | TIMESTAMPTZ    | default now()                        |
 
 **`round_status` enum:** `planning`, `scheduled`, `in_progress`, `completed`
 
-**Process rule:** An evaluation round is tied to an advanced application through `application_review_id`. It must inherit and retain the application review's `job_post_id` and `job_post_version`. The round must not be reused across applications, and especially not across two versions of the same job post.
+**Process rule:** A planning round is created automatically with each new job post for its initial `job_post_version`. Its `coordinator_id` remains NULL until an Internal Evaluator is assigned. A round groups interviews for one `job_post_id` and `job_post_version`; it is not linked to an application or application review. A round may contain interviews for multiple applications, but all interviews in it must match the round's job post and posting version.
 
 ---
 
@@ -175,22 +173,23 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
 | id                  | UUID           | PK                                   |
-| round_id            | UUID           | FK → evaluation_rounds.id, NOT NULL  |
-| application_id      | UUID           | FK → applications.id, NOT NULL       |
-| candidate_id        | UUID           | FK → accounts.id, NOT NULL           |
+| round_id            | UUID           | FK → evaluation_rounds.id, NOT NULL |
+| application_id      | UUID           | FK → applications.id, NOT NULL — application must be advanced |
+| candidate_id        | UUID           | FK → accounts.id, NOT NULL — the candidate participant, derived from the application |
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
 | job_post_version    | INT            | NOT NULL — snapshot from the application |
 | interview_type_id   | UUID           | FK → interview_types.id, NOT NULL    |
-| scheduled_at        | TIMESTAMPTZ    | NOT NULL                             |
+| evaluator_id        | UUID           | FK → accounts.id (assigned operational_assessor), NOT NULL |
+| scheduled_at        | TIMESTAMPTZ    | NOT NULL — interview date and time   |
 | status              | interview_status | NOT NULL                            |
-| location            | VARCHAR(255)   | NULL — physical or virtual address   |
-| type                | VARCHAR(100)   | NULL — e.g., 'technical', 'behavioral', 'HR' |
+| location            | VARCHAR(255)   | NULL — room/address or virtual meeting location |
+| type                | VARCHAR(100)   | NULL — interview category, e.g., 'technical', 'behavioral', 'HR' |
 | created_at          | TIMESTAMPTZ    | default now()                        |
 | updated_at          | TIMESTAMPTZ    | default now()                        |
 
 **`interview_status` enum:** `scheduled`, `not_scheduled`
 
-**Process rule:** When an interview is scheduled, status = `scheduled`. The internal evaluator / recruiter is responsible for rescheduling if needed — no separate tracking table.
+**Process rule:** An interview is created only for an application whose `application_reviews.status` is `advanced` (accepted to the evaluation stage). Each interview has one candidate participant, one assigned operational assessor, a required date/time, and an optional physical or virtual location. The candidate and job-post identity fields are derived from the application and must match it; the assigned assessor must have the `operational_assessor` role. The interview's `interview_type_id` identifies its type. When scheduled, status = `scheduled`. Each interview belongs to exactly one evaluation round through its `round_id`; a round may be linked to multiple interviews. The interview's job post and posting version must match its round. The internal evaluator / recruiter is responsible for rescheduling if needed — no separate tracking table.
 
 **Interview identity rule:** `application_id` is the required workflow identity for an interview. `candidate_id` is derived from the referenced application and must match it. The interview must also match the referenced application's `job_post_id` and `job_post_version`; API and database operations must reject mismatches. The same candidate may appear in separate interviews for separate applications, but each interview belongs to exactly one application and one posting version.
 
@@ -218,40 +217,15 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 ---
 
-### 3.10 `evaluation_summaries` — Step 8: Recruiter compiles evaluations
+### 3.10 `final_decisions` — Step 9: HR Director AND Manager must approve
 
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
 | id                  | UUID           | PK                                   |
-| application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
-| job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
-| job_post_version    | INT            | NOT NULL — snapshot from the application |
-| compiled_by         | UUID           | FK → accounts.id (internal_recruiter), NOT NULL |
-| summary             | TEXT           | NOT NULL — recruiter's comparison notes |
-| ranking             | INT            | NULL — candidate's rank (1 = best)   |
-| recommendation      | VARCHAR(50)    | NULL — 'hire', 'no_hire', 'needs_more' |
-| status              | summary_status | NOT NULL                             |
-| created_at          | TIMESTAMPTZ    | default now()                        |
-| updated_at          | TIMESTAMPTZ    | default now()                        |
-
-**`summary_status` enum:** `draft`, `submitted_to_hr`
-
-**Process rule:** Recruiter compiles all assessments, compares candidates against job criteria, forwards to HR Director.
-
-**Identity rule:** The summary must belong to one application and retain that application's `job_post_id` and `job_post_version`. Evaluations from different applications or versions must not be merged into one summary.
-
----
-
-### 3.11 `final_decisions` — Step 9: HR Director AND Manager must approve
-
-| Column              | Type           | Constraints                          |
-|---------------------|----------------|--------------------------------------|
-| id                  | UUID           | PK                                   |
-| evaluation_summary_id| UUID         | FK → evaluation_summaries.id, NOT NULL |
+| application_id      | UUID           | FK → applications.id, UNIQUE, NOT NULL |
 | job_post_id         | UUID           | FK → job_posts.id, NOT NULL          |
 | job_post_version    | INT            | NOT NULL — snapshot from the application |
 | candidate_id        | UUID           | FK → accounts.id, NOT NULL           |
-| application_review_id| UUID          | FK → application_reviews.id, NOT NULL|
 | manager_approved    | BOOLEAN        | Default FALSE                        |
 | manager_approved_at | TIMESTAMPTZ    | NULL                                 |
 | manager_decision_note| TEXT          | NULL                                 |
@@ -264,13 +238,13 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 **`final_status` enum:** `pending`, `hired`, `rejected`, `additional_eval_required`
 
-**Process rule:** BOTH HR Director AND Manager must approve. If either rejects → candidate rejected. If both approve → hired. If disagreement → HR Director may request additional interview or decide not to hire anyone.
+**Process rule:** BOTH HR Director AND Manager must approve. Decisions refer directly to an application and are based on its evaluation records, which are reached through that application's interviews. If either rejects → candidate rejected. If both approve → hired. If disagreement → HR Director may request additional interview or decide not to hire anyone.
 
-**Identity rule:** Final decisions must match the application and posting version of their evaluation summary and application review. The same candidate can receive separate decisions for separate applications and versions; `candidate_id` alone must never identify or update a final decision.
+**Identity rule:** A final decision's application, candidate, job post, and posting version must match the linked application. The same candidate can receive separate decisions for separate applications and versions; `candidate_id` alone must never identify or update a final decision.
 
 ---
 
-### 3.12 `stage_requests` (Audit Trail) — Record all decisions, authors, and dates
+### 3.11 `stage_requests` (Audit Trail) — Record all decisions, authors, and dates
 
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
@@ -286,7 +260,7 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 ---
 
-### 3.13 `interview_types` — Types of interviews (technical, behavioral, etc.)
+### 3.12 `interview_types` — Types of interviews (technical, behavioral, etc.)
 
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
@@ -297,7 +271,7 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 ---
 
-### 3.14 `questions` — Questions for interview types
+### 3.13 `questions` — Questions for interview types
 
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
@@ -309,7 +283,7 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 ---
 
-### 3.15 `candidate_applications` — Candidate's view of their applications
+### 3.14 `candidate_applications` — Candidate's view of their applications
 
 | Column              | Type           | Constraints                          |
 |---------------------|----------------|--------------------------------------|
@@ -355,10 +329,6 @@ CREATE TYPE interview_status AS ENUM (
   'scheduled', 'not_scheduled'
 );
 
-CREATE TYPE summary_status AS ENUM (
-  'draft', 'submitted_to_hr'
-);
-
 CREATE TYPE final_status AS ENUM (
   'pending', 'hired', 'rejected', 'additional_eval_required'
 );
@@ -383,7 +353,6 @@ accounts ─┬── (N) manager_requests (manager_id)
           ├── (N) evaluation_rounds (coordinator_id)
           ├── (N) interviews (candidate_id, interviewer)
           ├── (N) evaluations (evaluator_id)
-          ├── (N) evaluation_summaries (compiled_by)
           ├── (N) final_decisions (manager_approved_by, hr_director_approved_by)
           └── (N) stage_requests (changed_by)
 
@@ -397,17 +366,14 @@ job_posts (1) ─── (N) final_decisions
 applications (1) ─── (0..1) application_reviews
 applications (1) ─── (N) interviews
 applications (1) ─── (N) candidate_applications
+applications (1) ─── (0..1) final_decisions
 
-application_reviews (1) ─── (N) evaluations
-application_reviews (1) ─── (1) evaluation_summaries
+interviews (1) ─── (0..1) evaluations
 
 evaluation_rounds (1) ─── (N) interviews
 
 interview_types (1) ─── (N) questions
 interview_types (1) ─── (N) interviews
-interview_types (1) ─── (N) evaluation_rounds
-
-final_decisions (1) ─── (1) evaluation_summaries (via eval_summary)
 ```
 
 ---
@@ -570,7 +536,7 @@ OR         { status: "advanced", advancement_documents: ["https://..."] }
 OR         { status: "rejected" }
 ```
 
-The job owner submits `{ status: "advanced", advancement_documents?: [...] }` or `{ status: "rejected" }` to the manager-decision route. Recruiters cannot override an application while it is pending the manager's decision. Advanced applications are eligible for Step 7; the Internal Evaluator creates and coordinates the evaluation round. HR Directors see only advanced applications through the advanced-applications route.
+The job owner submits `{ status: "advanced", advancement_documents?: [...] }` or `{ status: "rejected" }` to the manager-decision route. Recruiters cannot override an application while it is pending the manager's decision. Advanced applications are eligible for Step 7; the Internal Evaluator coordinates the planning round created with the job post. HR Directors see only advanced applications through the advanced-applications route.
 
 ---
 
@@ -578,7 +544,7 @@ The job owner submits `{ status: "advanced", advancement_documents?: [...] }` or
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| POST | `/api/v1/evaluation-rounds` | Create evaluation round for advanced candidates | internal_evaluator |
+| POST | `/api/v1/evaluation-rounds` | Create evaluation round for a job-post version | internal_evaluator |
 | GET | `/api/v1/evaluation-rounds` | List rounds | internal_evaluator, internal_recruiter |
 | GET | `/api/v1/evaluation-rounds/:id` | Get round details | internal_evaluator, internal_recruiter, hr_director |
 | PUT | `/api/v1/evaluation-rounds/:id` | Update round | internal_evaluator |
@@ -586,11 +552,10 @@ The job owner submits `{ status: "advanced", advancement_documents?: [...] }` or
 **POST `/api/v1/evaluation-rounds`**
 ```
 Request:  {
-  application_review_ids: ["uuid1", "uuid2"],
-  interview_type_id: "uuid",
-  job_post_id: "uuid"
+  job_post_id: "uuid",
+  job_post_version: 1
 }
-Response: { id, status: "planning", application_review_ids: [...] }
+Response: { id, job_post_id, job_post_version, status: "planning" }
 ```
 
 ---
@@ -599,7 +564,7 @@ Response: { id, status: "planning", application_review_ids: [...] }
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
-| POST | `/api/v1/interviews` | Schedule interview | internal_evaluator, internal_recruiter |
+| POST | `/api/v1/interviews` | Schedule interview and assign an operational assessor | internal_recruiter |
 | GET | `/api/v1/interviews` | List interviews (filtered) | internal_evaluator (own), internal_recruiter (all), hr_director (all) |
 | GET | `/api/v1/interviews/:id` | Get interview details | Participants, internal_recruiter |
 | PUT | `/api/v1/interviews/:id` | Reschedule interview | internal_evaluator, internal_recruiter |
@@ -613,6 +578,7 @@ Request:  {
   round_id: "uuid",
   application_id: "uuid",
   interview_type_id: "uuid",
+  evaluator_id: "uuid",
   scheduled_at: "2026-01-15T10:00:00Z",
   location: "Office Oran, Room 3",
   type: "technical"
@@ -620,20 +586,24 @@ Request:  {
 Response: { id, application_id, candidate_id, job_post_id, job_post_version, status: "scheduled", scheduled_at: "..." }
 ```
 
+The recruiter may schedule only an application whose review status is `advanced`. The selected round must match the interview's `job_post_id` and `job_post_version`; it may be reused for multiple interviews. `evaluator_id` must reference an `operational_assessor` account. Candidate and job-post identity fields are derived from the application, and the interview's `interview_type_id` identifies its type.
+
 To reschedule: use `PUT /api/v1/interviews/:id` with a new `scheduled_at`. Status remains `scheduled` until completed or cancelled.
 
 `candidate_id` and `job_post_id` are returned for display but are not accepted as a substitute for `application_id`. The server derives and validates them from the application. Interview lists must support separate filtering by `job_post_id` and `job_post_version`.
 
 ---
 
-### 6.9 Evaluations (Step 7 — Operational Assessors)
+### 6.9 Evaluations and Candidate Views (Steps 7–8)
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
 | POST | `/api/v1/interviews/:id/evaluate` | Submit evaluation | operational_assessor |
 | GET | `/api/v1/evaluations/:id` | Get evaluation | operational_assessor, internal_recruiter, hr_director |
 | PUT | `/api/v1/evaluations/:id` | Update evaluation | operational_assessor, hr_director |
-| GET | `/api/v1/applications/:id/evaluations` | List all evaluations for a candidate | internal_recruiter, hr_director |
+| GET | `/api/v1/applications/:id/evaluations` | List evaluations for an application | internal_recruiter, hr_director |
+| GET | `/api/v1/job-posts/:id/candidates` | List candidates with evaluations, optionally filtered by `job_post_version` | internal_recruiter, hr_director, hiring_manager |
+| GET | `/api/v1/candidates/:id/profile` | Get candidate profile grouped by `application_id` and `job_post_version` | internal_recruiter, hr_director, hiring_manager |
 
 **POST `/api/v1/interviews/:id/evaluate`**
 ```
@@ -650,29 +620,7 @@ Response: { id, interview_id, evaluator_id, skill_assessed, score, observations,
 
 ---
 
-### 6.10 Evaluation Summaries (Step 8)
-
-| Method | Path | Description | Roles |
-|--------|------|-------------|-------|
-| GET | `/api/v1/job-posts/:id/candidates` | List candidates with all evaluations, optionally filtered by `job_post_version` | internal_recruiter, hr_director, hiring_manager |
-| GET | `/api/v1/candidates/:id/profile` | Full candidate profile, grouped by `application_id` and `job_post_version` | internal_recruiter, hr_director, hiring_manager |
-| POST | `/api/v1/applications/:id/evaluation-summary` | Create evaluation summary | internal_recruiter |
-| GET | `/api/v1/applications/:id/evaluation-summary` | Get evaluation summary | internal_recruiter, hr_director |
-| PUT | `/api/v1/evaluation-summaries/:id` | Update summary | internal_recruiter |
-
-**POST `/api/v1/applications/:id/evaluation-summary`**
-```
-Request:  {
-  summary: "Candidate A (Sarah): Strong technical skills (9/10 architecture, 8/10 DB). Excellent reasoning. 2 evaluators recommended.\n\nCandidate B (Ahmed): Good experience but weaker communication. Mixed evaluator opinions.\n\nCandidate C (Lina): Best overall fit — 3 excellent evaluations, matches all job criteria.",
-  ranking: 1,
-  recommendation: "hire"
-}
-Response: { id, job_post_id, compiled_by, summary, ranking, recommendation, status: "submitted_to_hr" }
-```
-
----
-
-### 6.11 Final Decisions (Step 9)
+### 6.10 Final Decisions (Step 9)
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
@@ -699,7 +647,7 @@ If manager and HR Director disagree → HR Director may:
 
 ---
 
-### 6.12 Candidate Portal (Candidate-facing)
+### 6.11 Candidate Portal (Candidate-facing)
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
@@ -734,7 +682,7 @@ Response: [
 
 ---
 
-### 6.13 Interview Types & Questions (Admin)
+### 6.12 Interview Types & Questions (Admin)
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
@@ -750,7 +698,7 @@ Response: [
 
 ---
 
-### 6.14 Audit Trail
+### 6.13 Audit Trail
 
 | Method | Path | Description | Roles |
 |--------|------|-------------|-------|
@@ -840,12 +788,12 @@ Response: [
 | Evaluation Rounds | create, list, get, update | 4 |
 | Interviews | create, list, get, update, cancel, start, complete | 7 |
 | Evaluations | create, get, update, list-for-candidate | 4 |
-| Evaluation Summaries | create, get, update, list-candidates, get-profile | 5 |
+| Candidate Evaluation Views | list-candidates, get-profile | 2 |
 | Final Decisions | get, manager-decide, hr-decide, get-status | 4 |
 | Candidate Portal | list-applications, get-application, list-interviews, get-interview | 4 |
 | Interview Types | create, list, get, update, delete, add-question, list-questions, update-question, delete-question | 9 |
 | Audit | get | 1 |
-| **Total** | | **60** |
+| **Total** | | **62** |
 
 ---
 
@@ -861,7 +809,6 @@ Response: [
 8. **Interview Types & Questions** — admin setup
 9. **Interviews** — schedule, reschedule (via PUT), cancel, start, complete
 10. **Evaluations** — assessors submit scores + reasoning
-11. **Evaluation Summaries** — recruiter compiles and ranks
-12. **Final Decisions** — dual approval (HR Director + Manager)
-13. **Audit Trail** — automatic logging on every state change
-14. **Candidate Portal** — candidates view their status and interview details
+11. **Final Decisions** — dual approval (HR Director + Manager), based directly on application evaluations
+12. **Audit Trail** — automatic logging on every state change
+13. **Candidate Portal** — candidates view their status and interview details

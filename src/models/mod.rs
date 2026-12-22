@@ -3,3 +3,4 @@ pub mod application_reviews;
 pub mod applications;
 pub mod job_posts;
 pub mod manager_requests;
+pub mod interviews;

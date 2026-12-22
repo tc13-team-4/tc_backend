@@ -5,6 +5,7 @@ use sqlx::types::Json as SqlxJson;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
+use crate::middleware::authorizations::authorize_role;
 use crate::models::accounts::AccountRole;
 use crate::models::job_posts::{JobPost, SearchMethod, SearchMethodsStatus};
 use crate::models::manager_requests::{ManagerRequest, RequestStatus};
@@ -16,14 +17,13 @@ use crate::modules::job_posts::schemas::{
 use crate::state::AppState;
 
 fn recruiter_id(claims: &Claims) -> Result<Uuid, AppError> {
-    if claims.role != AccountRole::InternalRecruiter {
-        return Err(AppError::Forbidden(
-            "only internal recruiters can manage job posts".into(),
-        ));
-    }
+    authorize_role(
+        claims,
+        &[AccountRole::InternalRecruiter],
+        "only internal recruiters can manage job posts",
+    )?;
 
-    Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::Unauthorized("invalid token subject".into()))
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("invalid token subject".into()))
 }
 
 fn validate_text(value: &str, field: &str) -> Result<(), AppError> {
@@ -74,6 +74,10 @@ pub async fn create_job_post(
     }
 
     let qualifications = manager_request.required_skills.join("\n");
+    let mut transaction = state.db.begin().await.map_err(|error| {
+        AppError::Internal(format!("failed to begin job post creation: {error}"))
+    })?;
+
     let post = sqlx::query_as::<_, JobPost>(
         r#"
         INSERT INTO job_posts (
@@ -94,13 +98,29 @@ pub async fn create_job_post(
     .bind(input.location.trim())
     .bind(qualifications)
     .bind(input.terms_of_employment)
-    .fetch_one(&state.db)
+    .fetch_one(&mut *transaction)
     .await
     .map_err(|error| match &error {
         sqlx::Error::Database(database_error) if database_error.is_unique_violation() => {
             AppError::Conflict("a job post already exists for this manager request".into())
         }
         _ => AppError::Internal(format!("failed to create job post: {error}")),
+    })?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO evaluation_rounds (job_post_id, job_post_version, status)
+        VALUES ($1, $2, 'planning')
+        "#,
+    )
+    .bind(post.id)
+    .bind(post.version)
+    .execute(&mut *transaction)
+    .await
+    .map_err(|error| AppError::Internal(format!("failed to create evaluation round: {error}")))?;
+
+    transaction.commit().await.map_err(|error| {
+        AppError::Internal(format!("failed to commit job post creation: {error}"))
     })?;
 
     Ok((StatusCode::CREATED, Json(post)))
@@ -211,11 +231,11 @@ async fn apply_search_methods_decision(
     approve: bool,
     note: Option<String>,
 ) -> Result<Json<JobPost>, AppError> {
-    if claims.role != AccountRole::HrDirector {
-        return Err(AppError::Forbidden(
-            "only HR Directors can review search methods".into(),
-        ));
-    }
+    authorize_role(
+        claims,
+        &[AccountRole::HrDirector],
+        "only HR Directors can review search methods",
+    )?;
 
     let hr_director_id = Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;

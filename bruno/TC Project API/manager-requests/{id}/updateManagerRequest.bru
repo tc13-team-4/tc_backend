@@ -1,0 +1,319 @@
+meta {
+  name: updateManagerRequest
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/manager-requests/:id
+  body: json
+  auth: bearer
+}
+
+params:path {
+  id: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "job_title": "",
+    "job_responsibility": "",
+    "required_skills": [],
+    "number_of_positions": 0,
+    "additional_info": ""
+  }
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Updates an owned pending or returned request. Returned requests are resubmitted as pending.
+}
+
+example {
+  name: 200 Response
+  description: Manager request updated
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "id": "",
+          "manager_id": "",
+          "job_title": "",
+          "job_responsibility": "",
+          "required_skills": [],
+          "number_of_positions": 0,
+          "additional_info": "",
+          "status": "pending",
+          "returned_reason": "",
+          "created_at": "",
+          "updated_at": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 400 Response
+  description: Invalid request data
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 400
+      text: Bad Request
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: Authentication required
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: Hiring manager role required
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: Manager request not found
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 409 Response
+  description: Manager request cannot be changed in its current state
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 409
+      text: Conflict
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 500 Response
+  description: Internal server error
+  
+  request: {
+    url: {{baseUrl}}/manager-requests/:id
+    method: PUT
+    mode: json
+    params:path: {
+      id: 
+    }
+  
+    body:json: {
+      {
+        "job_title": "",
+        "job_responsibility": "",
+        "required_skills": [],
+        "number_of_positions": 0,
+        "additional_info": ""
+      }
+    }
+  }
+  
+  response: {
+    status: {
+      code: 500
+      text: Internal Server Error
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}

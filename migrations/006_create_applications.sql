@@ -8,5 +8,7 @@ CREATE TABLE IF NOT EXISTS applications (
     submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (candidate_id, job_post_id, job_post_version)
+    UNIQUE (candidate_id, job_post_id, job_post_version),
+    CONSTRAINT applications_identity_unique
+        UNIQUE (id, candidate_id, job_post_id, job_post_version)
 );

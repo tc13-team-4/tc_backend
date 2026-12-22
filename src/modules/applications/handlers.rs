@@ -5,6 +5,7 @@ use sqlx::types::Json as SqlxJson;
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
+use crate::middleware::authorizations::authorize_role;
 use crate::models::accounts::AccountRole;
 use crate::models::application_reviews::ReviewStatus;
 use crate::models::applications::{Application, ApplicationDocument};
@@ -25,14 +26,13 @@ const APPLICATION_WITH_REVIEW_QUERY: &str = r#"
 "#;
 
 fn internal_recruiter_id(claims: &Claims) -> Result<Uuid, AppError> {
-    if claims.role != AccountRole::InternalRecruiter {
-        return Err(AppError::Forbidden(
-            "only internal recruiters can manage applications".into(),
-        ));
-    }
+    authorize_role(
+        claims,
+        &[AccountRole::InternalRecruiter],
+        "only internal recruiters can manage applications",
+    )?;
 
-    Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::Unauthorized("invalid token subject".into()))
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("invalid token subject".into()))
 }
 
 fn validate_recruiter_review_status(status: ReviewStatus) -> Result<(), AppError> {
@@ -231,14 +231,11 @@ pub async fn list_applications(
     Extension(claims): Extension<Claims>,
     Query(filter): Query<ApplicationFilter>,
 ) -> Result<Json<Vec<Application>>, AppError> {
-    if !matches!(
-        claims.role,
-        AccountRole::InternalRecruiter | AccountRole::HiringManager
-    ) {
-        return Err(AppError::Forbidden(
-            "only internal recruiters or hiring managers can list applications".into(),
-        ));
-    }
+    authorize_role(
+        &claims,
+        &[AccountRole::InternalRecruiter, AccountRole::HiringManager],
+        "only internal recruiters or hiring managers can list applications",
+    )?;
 
     let job_post_exists =
         sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM job_posts WHERE id = $1)")
@@ -305,11 +302,11 @@ pub async fn list_advanced_applications(
     Extension(claims): Extension<Claims>,
     Query(filter): Query<AdvancedApplicationsFilter>,
 ) -> Result<Json<Vec<Application>>, AppError> {
-    if claims.role != AccountRole::HrDirector {
-        return Err(AppError::Forbidden(
-            "only HR Directors can list advanced applications".into(),
-        ));
-    }
+    authorize_role(
+        &claims,
+        &[AccountRole::HrDirector],
+        "only HR Directors can list advanced applications",
+    )?;
 
     let applications = sqlx::query_as::<_, Application>(
         r#"
@@ -427,11 +424,11 @@ pub async fn decide_application_review_as_manager(
     Path(application_id): Path<Uuid>,
     Json(input): Json<ApplicationReviewInput>,
 ) -> Result<Json<Application>, AppError> {
-    if claims.role != AccountRole::HiringManager {
-        return Err(AppError::Forbidden(
-            "only the hiring manager for the job post can decide this application".into(),
-        ));
-    }
+    authorize_role(
+        &claims,
+        &[AccountRole::HiringManager],
+        "only the hiring manager for the job post can decide this application",
+    )?;
     let manager_id = Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::Unauthorized("invalid token subject".into()))?;
 

@@ -514,6 +514,38 @@
         }
       }
     },
+    "/interviews": {
+      "post": {
+        "operationId": "createInterview",
+        "summary": "Schedule an interview",
+        "description": "Internal recruiters can schedule an interview for an advanced application and assign an operational assessor.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateInterviewInput"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Interview scheduled",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Interview"}
+              }
+            }
+          },
+          "400": {"description": "Invalid round or interview details"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Internal recruiter role required"},
+          "404": {"description": "Application, round, evaluator, or interview type not found"},
+          "409": {"description": "Application review is not advanced"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
     "/login": {
       "post": {
         "operationId": "login",
@@ -718,6 +750,39 @@
           "search_methods_approved_at": {"type": "string", "format": "date-time", "nullable": true},
           "version": {"type": "integer"},
           "is_active": {"type": "boolean"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CreateInterviewInput": {
+        "type": "object",
+        "required": ["round_id", "application_id", "interview_type_id", "evaluator_id", "scheduled_at"],
+        "properties": {
+          "round_id": {"type": "string", "format": "uuid"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "interview_type_id": {"type": "string", "format": "uuid"},
+          "evaluator_id": {"type": "string", "format": "uuid", "description": "Operational assessor account"},
+          "scheduled_at": {"type": "string", "format": "date-time"},
+          "location": {"type": "string", "nullable": true, "maxLength": 255},
+          "type": {"type": "string", "nullable": true, "maxLength": 100}
+        }
+      },
+      "Interview": {
+        "type": "object",
+        "required": ["id", "round_id", "application_id", "candidate_id", "job_post_id", "job_post_version", "interview_type_id", "evaluator_id", "scheduled_at", "status", "created_at", "updated_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "round_id": {"type": "string", "format": "uuid"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "candidate_id": {"type": "string", "format": "uuid"},
+          "job_post_id": {"type": "string", "format": "uuid"},
+          "job_post_version": {"type": "integer"},
+          "interview_type_id": {"type": "string", "format": "uuid"},
+          "evaluator_id": {"type": "string", "format": "uuid"},
+          "scheduled_at": {"type": "string", "format": "date-time"},
+          "status": {"type": "string", "enum": ["scheduled", "not_scheduled"]},
+          "location": {"type": "string", "nullable": true},
+          "type": {"type": "string", "nullable": true},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         }

@@ -24,7 +24,7 @@ END $$;
 
 DO $$ BEGIN
   CREATE TYPE review_status AS ENUM (
-    'reviewed', 'advanced', 'rejected'
+    'not_reviewed', 'reviewed', 'pending_manager', 'advanced', 'rejected'
   );
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;

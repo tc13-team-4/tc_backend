@@ -2,12 +2,12 @@ use axum::middleware::from_fn;
 use axum::routing::{post, put};
 use axum::Router;
 
+use crate::middleware::authorizations::{
+    require_hr_director_for_job_posts, require_internal_recruiter_for_job_posts,
+};
 use crate::modules::job_posts::handlers::{
     approve_job_post_search_methods, create_job_post, reject_job_post_search_methods,
     update_job_post, update_job_post_search_methods,
-};
-use crate::modules::job_posts::middleware::{
-    require_hr_director, require_internal_recruiter,
 };
 use crate::state::AppState;
 
@@ -19,7 +19,7 @@ pub fn job_posts_router() -> Router<AppState> {
             "/job-posts/:id/search-methods",
             put(update_job_post_search_methods),
         )
-        .route_layer(from_fn(require_internal_recruiter));
+        .route_layer(from_fn(require_internal_recruiter_for_job_posts));
 
     let hr_routes = Router::new()
         .route(
@@ -30,7 +30,7 @@ pub fn job_posts_router() -> Router<AppState> {
             "/job-posts/:id/search-methods/reject",
             post(reject_job_post_search_methods),
         )
-        .route_layer(from_fn(require_hr_director));
+        .route_layer(from_fn(require_hr_director_for_job_posts));
 
     Router::new().merge(recruiter_routes).merge(hr_routes)
 }

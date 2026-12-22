@@ -1,0 +1,23 @@
+meta {
+  name: listApplications
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/applications?job_post_id=90000000-0000-4000-8000-000000000099
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: 404
+}
+
+docs {
+  Lists applications for a job post. This request expects 404 because the test database has no job post with this ID.
+}
