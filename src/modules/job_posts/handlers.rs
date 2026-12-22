@@ -2,6 +2,7 @@ use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use sqlx::types::Json as SqlxJson;
+use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::errors::app_error::AppError;
@@ -39,6 +40,33 @@ fn validate_search_methods(methods: &[SearchMethod]) -> Result<(), AppError> {
             "at least one search method with a non-empty type is required".into(),
         ));
     }
+    Ok(())
+}
+
+async fn insert_search_method_types(
+    transaction: &mut Transaction<'_, Postgres>,
+    methods: &[SearchMethod],
+) -> Result<(), AppError> {
+    let codes = methods
+        .iter()
+        .map(|method| method.method_type.clone())
+        .collect::<Vec<_>>();
+    sqlx::query(
+        r#"
+        INSERT INTO search_strategy_types (code, label)
+        SELECT DISTINCT code, initcap(replace(code, '_', ' '))
+        FROM unnest($1::text[]) AS strategy_types(code)
+        WHERE true
+        ON CONFLICT (code) DO NOTHING
+        "#,
+    )
+    .bind(codes)
+    .execute(&mut **transaction)
+    .await
+    .map_err(|error| {
+        AppError::Internal(format!("failed to save search strategy types: {error}"))
+    })?;
+
     Ok(())
 }
 
@@ -177,6 +205,10 @@ pub async fn update_job_post_search_methods(
 ) -> Result<Json<JobPost>, AppError> {
     let _recruiter_id = recruiter_id(&claims)?;
     validate_search_methods(&input.methods)?;
+    let mut transaction = state.db.begin().await.map_err(|error| {
+        AppError::Internal(format!("failed to begin search method update: {error}"))
+    })?;
+    insert_search_method_types(&mut transaction, &input.methods).await?;
 
     let post = sqlx::query_as::<_, JobPost>(
         r#"
@@ -196,12 +228,16 @@ pub async fn update_job_post_search_methods(
     )
     .bind(job_post_id)
     .bind(SqlxJson(input.methods))
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *transaction)
     .await
     .map_err(|error| {
         AppError::Internal(format!("failed to update job post search methods: {error}"))
     })?
     .ok_or_else(|| AppError::NotFound("job post not found".into()))?;
+
+    transaction.commit().await.map_err(|error| {
+        AppError::Internal(format!("failed to commit search method update: {error}"))
+    })?;
 
     Ok(Json(post))
 }
