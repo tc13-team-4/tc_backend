@@ -1,7 +1,36 @@
-use serde::Deserialize;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::application_reviews::ReviewStatus;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApplicationJourneyStageStatus {
+    Pending,
+    Accepted,
+    Refused,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApplicationJourneyFinalStatus {
+    Pending,
+    Hired,
+    NotHired,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ApplicationJourney {
+    pub application_id: Uuid,
+    pub job_post_id: Uuid,
+    pub job_title: String,
+    pub submitted_at: DateTime<Utc>,
+    pub recruiter_status: ApplicationJourneyStageStatus,
+    pub hr_status: ApplicationJourneyStageStatus,
+    pub manager_status: ApplicationJourneyStageStatus,
+    pub final_status: ApplicationJourneyFinalStatus,
+}
 
 #[derive(Debug, Deserialize)]
 pub struct ApplicationFilter {

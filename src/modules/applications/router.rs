@@ -8,7 +8,7 @@ use crate::middleware::authorizations::{
 };
 use crate::modules::applications::handlers::{
     create_application, decide_application_review_as_manager, list_advanced_applications,
-    list_applications, update_application_review,
+    list_application_journeys, list_applications, update_application_review,
 };
 use crate::state::AppState;
 
@@ -21,6 +21,9 @@ pub fn applications_router() -> Router<AppState> {
     let reader_routes = Router::new()
         .route("/applications", get(list_applications))
         .route_layer(from_fn(require_application_reader));
+
+    let candidate_routes =
+        Router::new().route("/applications/journey", get(list_application_journeys));
 
     let manager_routes = Router::new()
         .route(
@@ -36,6 +39,7 @@ pub fn applications_router() -> Router<AppState> {
     Router::new()
         .merge(recruiter_routes)
         .merge(reader_routes)
+        .merge(candidate_routes)
         .merge(manager_routes)
         .merge(hr_routes)
 }

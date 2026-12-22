@@ -851,6 +851,30 @@
         }
       }
     },
+    "/applications/journey": {
+      "get": {
+        "operationId": "listMyApplicationJourneys",
+        "summary": "List the authenticated candidate's application journeys",
+        "description": "Returns the current recruiter, HR, manager, and final-decision status for each application owned by the authenticated candidate. Data reflects persisted workflow changes at request time.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Application journeys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/ApplicationJourney"}
+                }
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Candidate role required"},
+          "500": {"description": "Internal server error"}
+        }
+      }
+    },
     "/applications/advanced": {
       "get": {
         "operationId": "listAdvancedApplications",
@@ -1355,6 +1379,28 @@
           "overall_assessment": {"type": "string", "enum": ["excellent", "good", "average", "poor"], "nullable": true},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "ApplicationJourneyStageStatus": {
+        "type": "string",
+        "enum": ["pending", "accepted", "refused"]
+      },
+      "ApplicationJourneyFinalStatus": {
+        "type": "string",
+        "enum": ["pending", "hired", "not_hired"]
+      },
+      "ApplicationJourney": {
+        "type": "object",
+        "required": ["application_id", "job_post_id", "job_title", "submitted_at", "recruiter_status", "hr_status", "manager_status", "final_status"],
+        "properties": {
+          "application_id": {"type": "string", "format": "uuid"},
+          "job_post_id": {"type": "string", "format": "uuid"},
+          "job_title": {"type": "string"},
+          "submitted_at": {"type": "string", "format": "date-time"},
+          "recruiter_status": {"$ref": "#/components/schemas/ApplicationJourneyStageStatus"},
+          "hr_status": {"$ref": "#/components/schemas/ApplicationJourneyStageStatus"},
+          "manager_status": {"$ref": "#/components/schemas/ApplicationJourneyStageStatus"},
+          "final_status": {"$ref": "#/components/schemas/ApplicationJourneyFinalStatus"}
         }
       },
       "EvaluationSummaryStatus": {
