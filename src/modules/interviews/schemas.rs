@@ -13,3 +13,21 @@ pub struct CreateInterviewInput {
     #[serde(rename = "type")]
     pub interview_kind: Option<String>,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateInterviewScheduleInput {
+    pub evaluator_id: Option<Uuid>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InterviewResponseDecision {
+    Accepted,
+    Refused,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RespondToInterviewInput {
+    pub candidate_response: InterviewResponseDecision,
+}

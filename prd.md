@@ -182,6 +182,7 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 | evaluator_id        | UUID           | FK → accounts.id (assigned operational_assessor), NOT NULL |
 | scheduled_at        | TIMESTAMPTZ    | NOT NULL — interview date and time   |
 | status              | interview_status | NOT NULL                            |
+| candidate_response | interview_response_status | NOT NULL, default `pending` |
 | location            | VARCHAR(255)   | NULL — room/address or virtual meeting location |
 | type                | VARCHAR(100)   | NULL — interview category, e.g., 'technical', 'behavioral', 'HR' |
 | created_at          | TIMESTAMPTZ    | default now()                        |
@@ -189,7 +190,9 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 
 **`interview_status` enum:** `scheduled`, `not_scheduled`
 
-**Process rule:** An interview is created only for an application whose `application_reviews.status` is `advanced` (accepted to the evaluation stage). Each interview has one candidate participant, one assigned operational assessor, a required date/time, and an optional physical or virtual location. The candidate and job-post identity fields are derived from the application and must match it; the assigned assessor must have the `operational_assessor` role. The interview's `interview_type_id` identifies its type. When scheduled, status = `scheduled`. Each interview belongs to exactly one evaluation round through its `round_id`; a round may be linked to multiple interviews. The interview's job post and posting version must match its round. The internal evaluator / recruiter is responsible for rescheduling if needed — no separate tracking table.
+**`interview_response_status` enum:** `pending`, `accepted`, `refused`
+
+**Process rule:** An interview is created only for an application whose `application_reviews.status` is `advanced` (accepted to the evaluation stage). Each interview has one candidate participant, one assigned operational assessor, a required date/time, and an optional physical or virtual location. The candidate and job-post identity fields are derived from the application and must match it; the assigned assessor must have the `operational_assessor` role. The interview's `interview_type_id` identifies its type. When scheduled, status = `scheduled` and `candidate_response = pending`. Only the candidate assigned to the interview may accept or refuse the proposed time, and may respond once while it is pending. A recruiter change to the assigned assessor or scheduled time resets the response to `pending`. Each interview belongs to exactly one evaluation round through its `round_id`; a round may be linked to multiple interviews. The interview's job post and posting version must match its round.
 
 **Interview identity rule:** `application_id` is the required workflow identity for an interview. `candidate_id` is derived from the referenced application and must match it. The interview must also match the referenced application's `job_post_id` and `job_post_version`; API and database operations must reject mismatches. The same candidate may appear in separate interviews for separate applications, but each interview belongs to exactly one application and one posting version.
 
@@ -212,6 +215,8 @@ Search methods are stored in the `job_posts.search_methods` JSONB field as an ar
 | updated_at          | TIMESTAMPTZ    | default now()                        |
 
 **Process rule:** Each operational_assessor evaluates specific skills. They fill out a rubric with scores, observations, and reasoning. The reasoning field is mandatory — the assessor must explain the rationale behind their score.
+
+An evaluation can be submitted only by the operational assessor assigned to the interview, and only after the candidate accepts the scheduled interview time. Each interview can have at most one evaluation.
 
 **Identity rule:** An evaluation is reached through `interview_id`; it therefore belongs to exactly one application and posting version. Evaluation results must not be merged between separate applications even when both applications share the same `candidate_id`.
 
@@ -567,7 +572,8 @@ Response: { id, job_post_id, job_post_version, status: "planning" }
 | POST | `/api/v1/interviews` | Schedule interview and assign an operational assessor | internal_recruiter |
 | GET | `/api/v1/interviews` | List interviews (filtered) | internal_evaluator (own), internal_recruiter (all), hr_director (all) |
 | GET | `/api/v1/interviews/:id` | Get interview details | Participants, internal_recruiter |
-| PUT | `/api/v1/interviews/:id` | Reschedule interview | internal_evaluator, internal_recruiter |
+| PATCH | `/api/v1/interviews/:id` | Change the scheduled time, assigned assessor, or both | internal_recruiter |
+| PUT | `/api/v1/interviews/:id/response` | Accept or refuse the scheduled time | candidate assigned to the interview |
 | POST | `/api/v1/interviews/:id/cancel` | Cancel interview | internal_evaluator, internal_recruiter |
 | POST | `/api/v1/interviews/:id/start` | Mark as in_progress | internal_evaluator |
 | POST | `/api/v1/interviews/:id/complete` | Mark as completed | operational_assessor |
@@ -588,7 +594,7 @@ Response: { id, application_id, candidate_id, job_post_id, job_post_version, sta
 
 The recruiter may schedule only an application whose review status is `advanced`. The selected round must match the interview's `job_post_id` and `job_post_version`; it may be reused for multiple interviews. `evaluator_id` must reference an `operational_assessor` account. Candidate and job-post identity fields are derived from the application, and the interview's `interview_type_id` identifies its type.
 
-To reschedule: use `PUT /api/v1/interviews/:id` with a new `scheduled_at`. Status remains `scheduled` until completed or cancelled.
+To change the schedule or assessor, use `PATCH /api/v1/interviews/:id` with `scheduled_at`, `evaluator_id`, or both. Any actual change resets `candidate_response` to `pending`. The candidate responds with `PUT /api/v1/interviews/:id/response` and `{ "candidate_response": "accepted" }` or `{ "candidate_response": "refused" }`.
 
 `candidate_id` and `job_post_id` are returned for display but are not accepted as a substitute for `application_id`. The server derives and validates them from the application. Interview lists must support separate filtering by `job_post_id` and `job_post_version`.
 
@@ -605,7 +611,7 @@ To reschedule: use `PUT /api/v1/interviews/:id` with a new `scheduled_at`. Statu
 | GET | `/api/v1/job-posts/:id/candidates` | List candidates with evaluations, optionally filtered by `job_post_version` | internal_recruiter, hr_director, hiring_manager |
 | GET | `/api/v1/candidates/:id/profile` | Get candidate profile grouped by `application_id` and `job_post_version` | internal_recruiter, hr_director, hiring_manager |
 
-**POST `/api/v1/interviews/:id/evaluate`**
+**POST `/api/v1/interviews/:id/evaluate`** (assigned operational assessor; candidate must have accepted the scheduled time)
 ```
 Request:  {
   skill_assessed: "software_architecture",

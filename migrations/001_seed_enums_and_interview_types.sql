@@ -44,6 +44,13 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
+  CREATE TYPE interview_response_status AS ENUM (
+    'pending', 'accepted', 'refused'
+  );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
   CREATE TYPE summary_status AS ENUM (
     'draft', 'submitted_to_hr'
   );

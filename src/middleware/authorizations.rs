@@ -157,3 +157,16 @@ pub async fn require_internal_recruiter_for_interviews(
     )
     .await
 }
+
+pub async fn require_candidate_for_interviews(
+    request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    continue_if_authorized(
+        request,
+        next,
+        &[AccountRole::Candidate],
+        "only candidates can respond to interviews",
+    )
+    .await
+}

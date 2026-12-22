@@ -10,6 +10,15 @@ pub enum InterviewStatus {
     NotScheduled,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[sqlx(type_name = "interview_response_status", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum InterviewResponseStatus {
+    Pending,
+    Accepted,
+    Refused,
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Interview {
     pub id: Uuid,
@@ -22,6 +31,7 @@ pub struct Interview {
     pub evaluator_id: Uuid,
     pub scheduled_at: DateTime<Utc>,
     pub status: InterviewStatus,
+    pub candidate_response: InterviewResponseStatus,
     pub location: Option<String>,
     #[serde(rename = "type")]
     #[sqlx(rename = "interview_kind")]

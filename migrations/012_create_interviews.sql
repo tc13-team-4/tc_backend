@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS interviews (
     evaluator_id UUID NOT NULL REFERENCES accounts(id),
     scheduled_at TIMESTAMPTZ NOT NULL,
     status interview_status NOT NULL,
+    candidate_response interview_response_status NOT NULL DEFAULT 'pending',
     location VARCHAR(255),
     type VARCHAR(100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

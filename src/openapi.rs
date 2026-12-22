@@ -700,6 +700,150 @@ pub async fn serve_openapi() -> impl IntoResponse {
                     }
                 }
             },
+            "/interviews": {
+                "post": {
+                    "operationId": "createInterview",
+                    "summary": "Schedule an interview",
+                    "description": "Internal Recruiter only. Schedules an interview for an advanced application and assigns an operational assessor.",
+                    "security": [{"bearerAuth": []}],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/CreateInterviewInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "201": {
+                            "description": "Interview scheduled",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Interview"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid round or interview details"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Internal Recruiter role required"},
+                        "404": {"description": "Application, round, evaluator, or interview type not found"},
+                        "409": {"description": "Application review is not advanced"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/interviews/{id}": {
+                "patch": {
+                    "operationId": "updateInterviewSchedule",
+                    "summary": "Change interview schedule or assessor",
+                    "description": "Internal Recruiter only. Update the scheduled time, assigned operational assessor, or both. A changed schedule or assessor resets the candidate response to pending.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/UpdateInterviewScheduleInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Interview updated",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Interview"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid evaluator or empty update"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Internal Recruiter role required"},
+                        "404": {"description": "Interview or evaluator not found"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/interviews/{id}/response": {
+                "put": {
+                    "operationId": "respondToInterview",
+                    "summary": "Accept or refuse an interview time",
+                    "description": "Candidate only. The candidate associated with the interview may respond once while the response is pending.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/RespondToInterviewInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Interview response recorded",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Interview"}
+                                }
+                            }
+                        },
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Candidate role required"},
+                        "404": {"description": "Interview not found"},
+                        "409": {"description": "A response has already been recorded for this schedule"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
+            "/interviews/{id}/evaluate": {
+                "post": {
+                    "operationId": "createEvaluationFromInterview",
+                    "summary": "Submit an interview evaluation",
+                    "description": "Operational assessor assigned to this interview only. The candidate must have accepted the interview schedule before an evaluation can be submitted. Each interview may have one evaluation.",
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [{
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {"type": "string", "format": "uuid"}
+                    }],
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/CreateEvaluationInput"}
+                            }
+                        }
+                    },
+                    "responses": {
+                        "201": {
+                            "description": "Evaluation submitted",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Evaluation"}
+                                }
+                            }
+                        },
+                        "400": {"description": "Invalid evaluation form"},
+                        "401": {"description": "Authentication required"},
+                        "403": {"description": "Only the assigned operational assessor may submit this evaluation"},
+                        "404": {"description": "Interview not found"},
+                        "409": {"description": "Candidate has not accepted the interview time, or the interview already has an evaluation"},
+                        "500": {"description": "Internal server error"}
+                    }
+                }
+            },
             "/login": {
                 "post": {
                     "operationId": "login",
@@ -986,6 +1130,88 @@ pub async fn serve_openapi() -> impl IntoResponse {
                             "nullable": true,
                             "items": {"type": "string", "format": "uri"}
                         }
+                    }
+                },
+                "CreateInterviewInput": {
+                    "type": "object",
+                    "required": ["round_id", "application_id", "interview_type_id", "evaluator_id", "scheduled_at"],
+                    "properties": {
+                        "round_id": {"type": "string", "format": "uuid"},
+                        "application_id": {"type": "string", "format": "uuid"},
+                        "interview_type_id": {"type": "string", "format": "uuid"},
+                        "evaluator_id": {"type": "string", "format": "uuid", "description": "Operational assessor account"},
+                        "scheduled_at": {"type": "string", "format": "date-time"},
+                        "location": {"type": "string", "nullable": true, "maxLength": 255},
+                        "type": {"type": "string", "nullable": true, "maxLength": 100}
+                    }
+                },
+                "Interview": {
+                    "type": "object",
+                    "required": ["id", "round_id", "application_id", "candidate_id", "job_post_id", "job_post_version", "interview_type_id", "evaluator_id", "scheduled_at", "status", "candidate_response", "created_at", "updated_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "round_id": {"type": "string", "format": "uuid"},
+                        "application_id": {"type": "string", "format": "uuid"},
+                        "candidate_id": {"type": "string", "format": "uuid"},
+                        "job_post_id": {"type": "string", "format": "uuid"},
+                        "job_post_version": {"type": "integer"},
+                        "interview_type_id": {"type": "string", "format": "uuid"},
+                        "evaluator_id": {"type": "string", "format": "uuid"},
+                        "scheduled_at": {"type": "string", "format": "date-time"},
+                        "status": {"type": "string", "enum": ["scheduled", "not_scheduled"]},
+                        "candidate_response": {"$ref": "#/components/schemas/InterviewResponseStatus"},
+                        "location": {"type": "string", "nullable": true},
+                        "type": {"type": "string", "nullable": true},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"}
+                    }
+                },
+                "InterviewResponseStatus": {
+                    "type": "string",
+                    "enum": ["pending", "accepted", "refused"]
+                },
+                "UpdateInterviewScheduleInput": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "properties": {
+                        "evaluator_id": {"type": "string", "format": "uuid", "description": "Operational assessor account"},
+                        "scheduled_at": {"type": "string", "format": "date-time"}
+                    }
+                },
+                "RespondToInterviewInput": {
+                    "type": "object",
+                    "required": ["candidate_response"],
+                    "properties": {
+                        "candidate_response": {"type": "string", "enum": ["accepted", "refused"]}
+                    }
+                },
+                "CreateEvaluationInput": {
+                    "type": "object",
+                    "required": ["skill_assessed", "observations", "reasoning"],
+                    "properties": {
+                        "skill_assessed": {"type": "string", "maxLength": 255},
+                        "score": {"type": "integer", "minimum": 0, "nullable": true},
+                        "max_score": {"type": "integer", "minimum": 1, "default": 10},
+                        "observations": {"type": "string"},
+                        "reasoning": {"type": "string"},
+                        "overall_assessment": {"type": "string", "enum": ["excellent", "good", "average", "poor"], "nullable": true}
+                    }
+                },
+                "Evaluation": {
+                    "type": "object",
+                    "required": ["id", "interview_id", "evaluator_id", "skill_assessed", "max_score", "observations", "reasoning", "created_at", "updated_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "interview_id": {"type": "string", "format": "uuid"},
+                        "evaluator_id": {"type": "string", "format": "uuid"},
+                        "skill_assessed": {"type": "string"},
+                        "score": {"type": "integer", "nullable": true},
+                        "max_score": {"type": "integer"},
+                        "observations": {"type": "string"},
+                        "reasoning": {"type": "string"},
+                        "overall_assessment": {"type": "string", "enum": ["excellent", "good", "average", "poor"], "nullable": true},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"}
                     }
                 },
                 "ErrorResponse": {
