@@ -3,6 +3,19 @@ use uuid::Uuid;
 
 use crate::models::finalist_criterion_marks::FinalistCriterionMark;
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FinalDecisionChoice {
+    Agree,
+    Disagree,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FinalDecisionInput {
+    pub decision: FinalDecisionChoice,
+    pub note: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SaveDraftRequest {
     pub percentage: Option<i16>,

@@ -818,6 +818,50 @@
         }
       }
     },
+    "/applications/{application_id}/final-decision": {
+      "post": {
+        "operationId": "submitManagerFinalDecision",
+        "summary": "Submit the hiring manager's final decision",
+        "description": "The hiring manager responsible for this application records agreement or disagreement. A disagreement with HR keeps the application on hold with final_status pending.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalDecisionInput"}}}
+        },
+        "responses": {
+          "200": {"description": "Decision recorded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalDecision"}}}},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Hiring manager role or application ownership required"},
+          "404": {"description": "Application not found"},
+          "409": {"description": "Application is not ready for final decision or the decision is closed"}
+        }
+      }
+    },
+    "/applications/{application_id}/hr-decision": {
+      "post": {
+        "operationId": "submitHrFinalDecision",
+        "summary": "Submit the HR Director's final decision",
+        "description": "The HR Director records agreement or disagreement. A disagreement with the hiring manager keeps the application on hold with final_status pending.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "application_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalDecisionInput"}}}
+        },
+        "responses": {
+          "200": {"description": "Decision recorded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinalDecision"}}}},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "HR Director role required"},
+          "404": {"description": "Application not found"},
+          "409": {"description": "Application is not ready for final decision or the decision is closed"}
+        }
+      }
+    },
     "/applications/{application_id}/finalist-marks": {
       "get": {
         "operationId": "listFinalistMarks",
@@ -1214,6 +1258,43 @@
           "observations": {"type": "string"},
           "reasoning": {"type": "string"},
           "overall_assessment": {"type": "string", "enum": ["excellent", "good", "average", "poor"], "nullable": true},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "FinalDecisionChoice": {
+        "type": "string",
+        "enum": ["agree", "disagree"]
+      },
+      "FinalDecisionInput": {
+        "type": "object",
+        "required": ["decision"],
+        "properties": {
+          "decision": {"$ref": "#/components/schemas/FinalDecisionChoice"},
+          "note": {"type": "string", "nullable": true}
+        }
+      },
+      "FinalDecisionStatus": {
+        "type": "string",
+        "enum": ["pending", "hired", "rejected", "additional_eval_required"],
+        "description": "pending means one decision is missing or the reviewers disagree."
+      },
+      "FinalDecision": {
+        "type": "object",
+        "required": ["id", "application_id", "job_post_id", "job_post_version", "candidate_id", "manager_approved", "hr_director_approved", "final_status", "created_at", "updated_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "application_id": {"type": "string", "format": "uuid"},
+          "job_post_id": {"type": "string", "format": "uuid"},
+          "job_post_version": {"type": "integer"},
+          "candidate_id": {"type": "string", "format": "uuid"},
+          "manager_approved": {"type": "boolean"},
+          "manager_approved_at": {"type": "string", "format": "date-time", "nullable": true},
+          "manager_decision_note": {"type": "string", "nullable": true},
+          "hr_director_approved": {"type": "boolean"},
+          "hr_director_approved_at": {"type": "string", "format": "date-time", "nullable": true},
+          "hr_director_decision_note": {"type": "string", "nullable": true},
+          "final_status": {"$ref": "#/components/schemas/FinalDecisionStatus"},
           "created_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         }
