@@ -378,6 +378,27 @@
       }
     },
     "/job-posts": {
+      "get": {
+        "operationId": "listJobPosts",
+        "summary": "List job posts",
+        "description": "Returns all job posts, including inactive posts, ordered newest first.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Job posts retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/JobPost"}
+                }
+              }
+            }
+          },
+          "401": {"description": "Authentication required"},
+          "500": {"description": "Internal server error"}
+        }
+      },
       "post": {
         "operationId": "createJobPost",
         "summary": "Create a job post",

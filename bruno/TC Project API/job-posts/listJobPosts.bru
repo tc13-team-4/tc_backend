@@ -1,0 +1,71 @@
+meta {
+  name: listJobPosts
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/job-posts
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Returns all job posts, including inactive posts, ordered newest first.
+}
+
+example {
+  name: 200 Response
+  description: Job posts retrieved
+
+  request: {
+    url: {{baseUrl}}/job-posts
+    method: GET
+    mode: none
+  }
+
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+
+    status: {
+      code: 200
+      text: OK
+    }
+
+    body: {
+      type: json
+      content: '''
+        [
+          {
+            "id": "",
+            "manager_request_id": "",
+            "recruiter_id": "",
+            "title": "",
+            "description": "",
+            "location": "",
+            "qualifications": "",
+            "terms_of_employment": null,
+            "search_methods": [],
+            "search_methods_status": "draft",
+            "search_methods_approved_by": null,
+            "search_methods_approved_at": null,
+            "version": 1,
+            "is_active": true,
+            "created_at": "",
+            "updated_at": ""
+          }
+        ]
+      '''
+    }
+  }
+}

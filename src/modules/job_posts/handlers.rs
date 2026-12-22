@@ -12,10 +12,27 @@ use crate::models::job_posts::{JobPost, SearchMethod, SearchMethodsStatus};
 use crate::models::manager_requests::{ManagerRequest, RequestStatus};
 use crate::modules::auth::jwt::Claims;
 use crate::modules::job_posts::schemas::{
-    CreateJobPostInput, SearchMethodsDecisionInput, UpdateJobPostInput,
-    UpdateSearchMethodsInput,
+    CreateJobPostInput, SearchMethodsDecisionInput, UpdateJobPostInput, UpdateSearchMethodsInput,
 };
 use crate::state::AppState;
+
+pub async fn list_job_posts(State(state): State<AppState>) -> Result<Json<Vec<JobPost>>, AppError> {
+    let posts = sqlx::query_as::<_, JobPost>(
+        r#"
+        SELECT id, manager_request_id, recruiter_id, title, description,
+               location, qualifications, terms_of_employment, search_methods,
+               search_methods_status, search_methods_approved_by,
+               search_methods_approved_at, version, is_active, created_at, updated_at
+        FROM job_posts
+        ORDER BY created_at DESC, id
+        "#,
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|error| AppError::Internal(format!("failed to fetch job posts: {error}")))?;
+
+    Ok(Json(posts))
+}
 
 fn recruiter_id(claims: &Claims) -> Result<Uuid, AppError> {
     authorize_role(

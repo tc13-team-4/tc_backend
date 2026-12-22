@@ -1,0 +1,2 @@
+docker build -t tc_backend:latest .
+docker run --detach --name tc_backend --network host --env-file .env tc_backend:latest

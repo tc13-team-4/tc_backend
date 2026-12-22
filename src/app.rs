@@ -18,7 +18,6 @@ use crate::modules::interviews::router::interviews_router;
 use crate::modules::job_posts::router::job_posts_router;
 use crate::modules::manager_requests::router::manager_requests_router;
 use crate::modules::users::router::users_router;
-// i should remmember to change router to their appropriate visibility this is for testing 
 
 pub fn  protected_routes(state : AppState )-> Router<AppState>{
     Router::new()
@@ -31,12 +30,12 @@ pub fn  protected_routes(state : AppState )-> Router<AppState>{
     .merge(final_decisions_router())
     .merge(interviews_router())
     .merge(users_router())
-    // Inner layer runs second (loads Account from Claims).
+    
     .route_layer(axum::middleware::from_fn_with_state(
         state.clone(),
         authorize,
     ))
-    // Outer layer runs first (validates JWT and inserts Claims).
+
     .route_layer(axum::middleware::from_fn_with_state(
         state.clone(),
         authenticate,
